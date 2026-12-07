@@ -11,6 +11,11 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
   oraz tory i perony trafiają na listę bez wybierania konkretnej stacji. W pytaniu przed startem widać,
   z jakich rozkładów wzięto pociągi.
 
+### Poprawki
+- Własne nagrania i próbka klapki w dowolnym formacie WAV: oprócz PCM 8/16/24/32 bit także 32- i 64-bitowy
+  float (np. eksport z Audacity), A-law/µ-law, WAV wielokanałowy (EXTENSIBLE), RF64 i pliki z blokami
+  metadanych (bext, LIST). Wcześniej moduł `wave` Pythona odrzucał wszystko poza całkowitym PCM.
+
 ## 1.1.0 – 2026-12-07
 
 ### Nowe

@@ -636,19 +636,12 @@ class DzwiekKlapek:
             return self._wl
         self._wl = None
         try:
-            import wave
-            with wave.open(self.PLIK_PROBKI, "rb") as w:
-                ch, sw, fr = w.getnchannels(), w.getsampwidth(), w.getframerate()
-                raw = w.readframes(w.getnframes())
-            typ = {1: np.uint8, 2: "<i2", 4: "<i4"}[sw]
-            a = np.frombuffer(raw, dtype=typ).astype(np.float32)
-            a = (a - 128) / 128 if sw == 1 else a / float(2 ** (8 * sw - 1))
-            if ch > 1:
-                a = a.reshape(-1, ch).mean(axis=1)
+            import audio
+            a, fr = audio.surowy_wav(self.PLIK_PROBKI)          # PCM 8–32 bit i float 32/64 bit
             if fr != self.RATE:
                 a = np.interp(np.arange(0, len(a), fr / self.RATE), np.arange(len(a)), a).astype(np.float32)
             self._wl = a[: int(self.RATE * 0.25)] / max(1e-6, float(np.abs(a).max()))
-        except (OSError, KeyError, ValueError, EOFError):
+        except Exception:
             pass
         return self._wl
 
