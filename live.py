@@ -680,3 +680,52 @@ class Planer:
 def S_zaokr(op, krok):
     from slowa import zaokraglij_opoznienie
     return zaokraglij_opoznienie(int(op or 0), krok)
+
+
+# ---------------------------------------------------------------- próbne komunikaty do generatora fraz
+
+RODZAJE_PROBNE = ("wjazd", "stoi", "odjazd", "opoznienie", "odwolanie", "przejazd")
+
+
+def zapowiedzi_probne(t: "Tablica", cfg: dict) -> list:
+    """Komunikaty, jakie automat mógłby wygłosić dla każdego pociągu z rozkładu (o czasie i z opóźnieniem).
+
+    Służą generatorowi fraz: z nich bierze nazwy pociągów, symbole linii, kategorie z API, przewoźników
+    i tory w takiej postaci, w jakiej naprawdę padną w zapowiedziach."""
+    from dataclasses import replace
+    wynik, bylo = [], set()
+    for p in list(t.postoje.values()):
+        podpis = (p.kategoria, p.kategoria_nazwa, p.przewoznik, p.nazwa, tuple(x[1] for x in p.trasa),
+                  p.idx, p.tor_p, p.tor_o, p.peron_p, p.peron_o)
+        if podpis in bylo:
+            continue
+        bylo.add(podpis)
+        for op in (None, 15):
+            q = replace(p, op_p=op, op_o=op)
+            for rodzaj in RODZAJE_PROBNE:
+                try:
+                    typ = typ_dla(q, rodzaj, int(cfg.get("auto_prog_opoznienia", 5) or 5))
+                    wynik.append(do_zapowiedzi(q, typ, cfg, wielu_przew=True))
+                except Exception:
+                    pass
+    return wynik
+
+
+def tablice_z_pamieci(log=lambda *a: None) -> list:
+    """Wszystkie rozkłady zapisane w dane/rozklad (bez zapytań do API) jako obiekty Tablica."""
+    wynik = []
+    if not os.path.isdir(ROZKLAD):
+        return wynik
+    for plik in sorted(os.listdir(ROZKLAD)):
+        m = re.fullmatch(r"(\d+)_.*\.json", plik)
+        if not m:
+            continue
+        try:
+            with open(os.path.join(ROZKLAD, plik), encoding="utf-8") as f:
+                j = json.load(f)
+            t = Tablica(None, int(m.group(1)), log=log)
+            t.przetworz_rozklad(j)
+            wynik.append(t)
+        except Exception as e:
+            log(f"{plik}: {e}")
+    return wynik

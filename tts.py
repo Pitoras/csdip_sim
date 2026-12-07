@@ -9,6 +9,9 @@ Silniki:
 
 Każdy wygenerowany kawałek trafia do dane/nagrania/<głos i ustawienia>/<tekst>.wav (czytelnie podpisany),
 więc drugi raz nie jest syntezowany; stary cache z dane/cache przenosi się tam przy pierwszym użyciu.
+Gdy w folderze bieżącego głosu nie ma frazy, program szuka pliku o tej nazwie w całym dane/nagrania
+(dowolne podfoldery, np. przeniesione z innego komputera albo z folderu innego głosu) – najpierw w folderach
+tego samego głosu, potem w pozostałych. Syntezator rusza dopiero, gdy nigdzie jej nie ma.
 Plik WAV wrzucony do dane/nagrania/ o nazwie równej tekstowi (np. „Kraków Główny.wav”)
 ma pierwszeństwo przed syntezą – tak podmieniasz źle wymówione słowa własnym nagraniem.
 """
@@ -23,6 +26,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 
@@ -433,6 +437,8 @@ class Lektor:
         self.lock = threading.Lock()
         os.makedirs(NAGRANIA, exist_ok=True)
         self._indeks = None
+        self._mapa = None            # znormalizowana nazwa pliku -> [ścieżki] w całym dane/nagrania
+        self._mapa_czas = 0.0
 
     @property
     def cfg(self):
@@ -460,6 +466,48 @@ class Lektor:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.indeks(), f, ensure_ascii=False, indent=0)
         os.replace(tmp, self._ip())
+
+    # --- wszystkie nagrania w dane/nagrania (także podfoldery wrzucone ręcznie)
+    @staticmethod
+    def _klucz_nazwy(nazwa: str) -> str:
+        return unicodedata.normalize("NFC", nazwa).strip().lower()
+
+    def _mapa_nagran(self, odswiez=False):
+        """Mapa nazwa → ścieżki. Odbudowywana przy pierwszym użyciu i przy chybieniu (najwyżej co sekundę),
+        więc pliki dorzucone do folderu w trakcie pracy też są widoczne."""
+        if self._mapa is None or (odswiez and time.monotonic() - self._mapa_czas > 1):
+            mapa = {}
+            for kat, _, pliki in os.walk(NAGRANIA):
+                for p in pliki:
+                    if p.lower().endswith(".wav"):
+                        mapa.setdefault(self._klucz_nazwy(p[:-4]), []).append(os.path.join(kat, p))
+            self._mapa, self._mapa_czas = mapa, time.monotonic()
+        return self._mapa
+
+    def _dopisz_do_mapy(self, p):
+        if self._mapa is not None:
+            lst = self._mapa.setdefault(self._klucz_nazwy(os.path.basename(p)[:-4]), [])
+            if p not in lst:
+                lst.append(p)
+
+    def _znajdz(self, s: Silnik, tekst: str):
+        """Gotowe nagranie frazy gdziekolwiek w dane/nagrania poza folderem bieżącego głosu (ten sprawdza
+        _wygenerowane). Kolejność: foldery z tą samą nazwą głosu (np. „sapi32 – Ewa” dla „sapi – Ewa”),
+        potem pozostałe."""
+        if not self.cfg.get("nagrania_wszedzie", True):
+            return None
+        klucze = {self._klucz_nazwy(plik_tekstu(tekst)), self._klucz_nazwy(nazwa_pliku(tekst))}
+        wlasny = os.path.normcase(os.path.dirname(self.sciezka(s, tekst)))
+        glos = self._klucz_nazwy(s.nazwa_glosu())
+        for odswiez in (False, True):
+            mapa = self._mapa_nagran(odswiez)
+            kand = [p for k in klucze for p in mapa.get(k, [])
+                    if os.path.normcase(os.path.dirname(p)) != wlasny and os.path.exists(p)]
+            if kand:
+                kand.sort(key=lambda p: (glos not in self._klucz_nazwy(os.path.basename(os.path.dirname(p))),
+                                         len(p)))
+                return kand[0]
+        return None
 
     def sciezka(self, s: Silnik, tekst: str):
         """dane/nagrania/<głos i ustawienia>/<tekst>.wav – czytelnie podpisane."""
@@ -506,14 +554,19 @@ class Lektor:
         p = self.sciezka(s, tekst)
         if os.path.exists(p):
             wpis = self.indeks().get(os.path.relpath(p, NAGRANIA))
-            return "brak" if wpis and wpis.get("tts") not in (None, tt) else "cache"
-        return "cache" if os.path.exists(self._stara_sciezka(s, tt)) else "brak"
+            if not (wpis and wpis.get("tts") not in (None, tt)):
+                return "cache"
+            return "brak"          # zmieniła się wymowa – ten głos wygeneruje frazę od nowa
+        if os.path.exists(self._stara_sciezka(s, tt)) or self._znajdz(s, tekst):
+            return "cache"
+        return "brak"
 
     def czesci(self, bud, zp):
         """Warianty komunikatu do wygłoszenia (Ipi-9 §3.18)."""
         # w trybie modułów te elementy zostają osobnymi nagraniami (powtarzają się w wielu zapowiedziach)
         self._osobne = {x.strip().lower() for x in
-                        [zp.ze, zp.do, zp.skr_od, zp.skr_do, zp.kierunek, zp.nazwa, *(zp.przez or [])] if x}
+                        [zp.ze, zp.do, zp.skr_od, zp.skr_do, zp.kierunek, zp.nazwa, *(zp.przez or []),
+                         *[(g or {}).get("do", "") for g in (zp.wagony or [])]] if x}
         pelny = bud.buduj(zp)
         if self.cfg.get("wyswietlacze", True) or zp.typ == "wlasny":
             return [pelny]
@@ -535,6 +588,9 @@ class Lektor:
                 p = None if odswiez else self._wygenerowane(s, t, tt)
                 if p:
                     przeniesione = przeniesione or os.path.relpath(p, NAGRANIA) not in self.indeks()
+                elif not odswiez and not os.path.exists(self.sciezka(s, t)):
+                    p = self._znajdz(s, t)         # nagranie leżące gdzie indziej w dane/nagrania
+                if p:
                     wynik[i] = A.wczytaj_wav(p)
                 else:
                     brak.append((i, t, tt, self.sciezka(s, t)))
@@ -547,6 +603,7 @@ class Lektor:
                     a = A.przytnij(mapa[tt])
                     os.makedirs(os.path.dirname(p), exist_ok=True)
                     A.zapisz_wav(p, a)
+                    self._dopisz_do_mapy(p)
                     self.indeks()[os.path.relpath(p, NAGRANIA)] = {
                         "tekst": t, "tts": tt, "silnik": s.id, "glos": s.nazwa_glosu(),
                         "czas": time.strftime("%Y-%m-%d %H:%M")}

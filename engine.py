@@ -440,6 +440,7 @@ DOMYSLNA_KONFIG = {
     "eleven_style": 0.0,
     "eleven_seed": "513",
     "tryb": "zdania",              # zdania | moduly
+    "nagrania_wszedzie": True,     # szukaj nagrania frazy w całym dane/nagrania, nie tylko w folderze głosu
     "moduly_scalaj": True,         # moduły: stały tekst + drobne zmienne w jedną frazę (mniej plików i wywołań)
     "pauza_modul_ms": 60,
     "pauza_przecinek_ms": 180,
@@ -603,9 +604,11 @@ def numery_wagonow(spec: str):
     return sorted(wyn)
 
 
-def opis_wagonow(spec: str):
+def opis_wagonow(spec: str, v=None):
     """(tekst, liczba_mnoga): „wagony od pierwszego do piątego”, „wagony numer osiem i dwanaście”,
-    „wagon numer siedem”, „wagony od pierwszego do piątego oraz numer osiem”."""
+    „wagon numer siedem”, „wagony od pierwszego do piątego oraz numer osiem”.
+    v – funkcja zamieniająca wartość zmienną na pole wzoru (tryb modułów); bez niej zwykły tekst."""
+    v = v or (lambda x: x)
     zak = numery_wagonow(spec)
     if not zak:
         return "", True
@@ -613,33 +616,42 @@ def opis_wagonow(spec: str):
 
     def domknij():
         if pojedyncze:
-            sl = [S.glowny(n) for n in pojedyncze]
+            sl = [v(S.glowny(n)) for n in pojedyncze]
             czesci.append("numer " + (", ".join(sl[:-1]) + " i " + sl[-1] if len(sl) > 1 else sl[0]))
             pojedyncze.clear()
     for a, b in zak:
         if b - a >= 2:
             domknij()
-            czesci.append(f"od {S.porzadkowy(a, 'm_dop')} do {S.porzadkowy(b, 'm_dop')}")
+            czesci.append(f"od {v(S.porzadkowy(a, 'm_dop'))} do {v(S.porzadkowy(b, 'm_dop'))}")
         else:
             pojedyncze += list(range(a, b + 1))
     if len(czesci) == 0 and len(pojedyncze) == 1:
-        return f"wagon numer {S.glowny(pojedyncze[0])}", False
+        return f"wagon numer {v(S.glowny(pojedyncze[0]))}", False
     domknij()
     return "wagony " + " oraz ".join(czesci), True
 
 
-def zdania_zestawienia(zp) -> list:
-    """Zdania o zestawieniu składu wg Ipi-9 (wzory III i IV zał. 1) – do komunikatów o wjeździe."""
+def zdania_zestawienia(zp):
+    """Zdania o zestawieniu składu wg Ipi-9 (wzory III i IV zał. 1) – do komunikatów o wjeździe.
+
+    Zwraca (wzory zdań, pola): numery wagonów, sektory i stacje są polami, więc w trybie modułów
+    stałe zwroty („znajdują się na początku składu pociągu”) nagrywa się raz, a nie dla każdego pociągu."""
+    pola = {}
+
+    def v(x):
+        k = f"_zest{len(pola)}"
+        pola[k] = x
+        return "{" + k + "}"
     zdania = []
     grupy = []
     for g in zp.wagony or []:
-        opis, mn = opis_wagonow(g.get("nr", ""))
+        opis, mn = opis_wagonow(g.get("nr", ""), v)
         if not opis:
             continue
-        if g.get("do"):
-            opis += f" do stacji {g['do']}"
+        if (g.get("do") or "").strip():
+            opis += " do stacji " + v(g["do"].strip())
         if (g.get("sektor") or "").strip():
-            opis += (" zatrzymują się" if mn else " zatrzymuje się") + f" w sektorze {g['sektor'].strip()}"
+            opis += (" zatrzymują się" if mn else " zatrzymuje się") + " w sektorze " + v(g["sektor"].strip().upper())
         elif g.get("gdzie") in GDZIE_W_SKLADZIE:
             opis += (" znajdują się " if mn else " znajduje się ") + GDZIE_W_SKLADZIE[g["gdzie"]]
         else:
@@ -647,9 +659,9 @@ def zdania_zestawienia(zp) -> list:
         grupy.append(opis)
     if grupy:
         zdania.append(", ".join(grupy) + ".")
-    if zp.kl1_sektor.strip():
-        zdania.append(f"Wagony klasy pierwszej objęte są rezerwacją miejsc i zatrzymują się w sektorze "
-                      f"{zp.kl1_sektor.strip()}.")
+    if (zp.kl1_sektor or "").strip():
+        zdania.append("Wagony klasy pierwszej objęte są rezerwacją miejsc i zatrzymują się w sektorze "
+                      + v(zp.kl1_sektor.strip().upper()) + ".")
     elif zp.kl1 in GDZIE_W_SKLADZIE:
         zdania.append(f"Wagony klasy pierwszej objęte są rezerwacją miejsc i znajdują się "
                       f"{GDZIE_W_SKLADZIE[zp.kl1]}.")
@@ -657,8 +669,8 @@ def zdania_zestawienia(zp) -> list:
     if nr:
         czyn = ("wydaje" if "koncowa" in zp.typ else
                 "przyjmuje" if "poczatkowa" in zp.typ else "przyjmuje i wydaje")
-        zdania.append(f"Przesyłki konduktorskie {czyn} kierownik pociągu, w wagonie numer {S.glowny(nr[0][0])}.")
-    return zdania
+        zdania.append(f"Przesyłki konduktorskie {czyn} kierownik pociągu, w wagonie numer {v(S.glowny(nr[0][0]))}.")
+    return zdania, pola
 
 
 def _czas(s):
@@ -827,7 +839,8 @@ class Budowniczy:
                 zdania_src.append(z)
         # zestawienie składu – tylko w komunikatach o wjeździe, przed „Prosimy zachować ostrożność…”
         if "wjazd" in zp.typ:
-            zest = zdania_zestawienia(zp)
+            zest, pola_zest = zdania_zestawienia(zp)
+            p.update(pola_zest)
             if zest:
                 i = next((n for n, z in enumerate(zdania_src) if z.lstrip("!").startswith("Prosimy zachować")),
                          len(zdania_src))
@@ -893,8 +906,10 @@ class Budowniczy:
     @staticmethod
     def _stale(tekst: str):
         tok = []
-        for kawalek in re.split(r"([,.!?:;])", tekst):
-            if kawalek in (",", ".", "!", "?", ":", ";"):
+        for kawalek in re.split(r"([,.!?:;]|\s–\s?)", tekst):     # myślnik = pauza, nie osobne nagranie
+            if kawalek.strip() == "–":
+                tok.append(("p", "–"))
+            elif kawalek in (",", ".", "!", "?", ":", ";"):
                 tok.append(("p", kawalek))
             elif kawalek.strip():
                 tok.append(("txt", kawalek.strip()))
@@ -906,7 +921,7 @@ def tekst_zdania(tokeny) -> str:
     duza = True
     for typ, t in tokeny:
         if typ == "p":
-            s += t
+            s += " –" if t == "–" else t
             duza = t in ".!?"
         else:
             if duza and t:
@@ -930,6 +945,13 @@ def wymow(tekst: str, wymowa: dict) -> str:
         if not k or k.startswith("_") or not isinstance(v, str):
             continue
         tekst = re.sub(r"(?<![\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ])" + re.escape(k) + r"(?![\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ])", v, tekst)
+    # moduł z samym symbolem linii („S9”) albo samą literą sektora („B”)
+    if re.fullmatch(r"[A-ZŁŚ]{1,3}\d{1,3}[a-zA-Z]?|" + "|".join(LINIE_BEZ_NUMERU), tekst.strip()):
+        return wymowa_linii(tekst.strip())
+    if re.fullmatch(r"[A-Z]", tekst.strip()):
+        return LITERY.get(tekst.strip(), tekst)
+    tekst = re.sub(r"(sektorze\s+)([A-Z])(?![\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ])",
+                   lambda m: m.group(1) + LITERY.get(m.group(2), m.group(2)), tekst)
     # symbol linii po słowie „pociąg”: „pociąg S9” → „pociąg es dziewięć”
     tekst = re.sub(r"([Pp]ociąg\s+)([A-ZŁŚ]{1,3}\d{1,3}[a-zA-Z]?|" + "|".join(LINIE_BEZ_NUMERU) +
                    r")(?![\wąćęłńóśźżĄĆĘŁŃÓŚŹŻ])", lambda m: m.group(1) + wymowa_linii(m.group(2)), tekst)
@@ -938,17 +960,23 @@ def wymow(tekst: str, wymowa: dict) -> str:
 
 # ---------------------------------------------------------------- lista fragmentów (tryb modułowy)
 
-def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=30, max_peron=10, max_opozn=300):
+def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_opozn=300,
+                     zapowiedzi=(), pomin=(), max_wagon=40):
     """Wszystkie fragmenty, z których tryb „moduly” skleja komunikaty: [(grupa, tekst)], bez powtórzeń.
 
     Grupy: stałe zwroty ze wzorów, pociąg i kategorie, przewoźnicy, tory/perony (wszystkie przypadki),
-    godziny, minuty, opóźnienia, przyczyny, stacje."""
+    godziny, minuty, opóźnienia, przyczyny, zestawienie składu, stacje.
+    zapowiedzi – próbne komunikaty (np. ze wszystkich pociągów rozkładu): każdy element, jaki w nich
+    wystąpi (nazwy pociągów, symbole linii, tory „2a”, kategorie z API…), trafia na listę.
+    pomin – teksty, których nie dodawać (np. nazwy stacji przy „bez nazw stacji”)."""
     b = Budowniczy(zasoby)
     wynik, bylo = [], set()
 
+    pomin = {x.strip().lower() for x in pomin if x}
+
     def dodaj(grupa, t):
         t = (t or "").strip()
-        if t and t not in bylo:
+        if t and t not in bylo and t.lower() not in pomin:
             bylo.add(t)
             wynik.append((grupa, t))
 
@@ -978,10 +1006,32 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=30, max_peron=10, max_op
     for t in ("stację", "stacje", "i", "z powodu", "z przyczyn technicznych"):
         dodaj("zwroty", t)
 
+    # 1b. zestawienie składu (wzory III i IV) – stałe zwroty z każdego wariantu
+    wz = []
+    for gdzie in list(GDZIE_W_SKLADZIE) + [""]:
+        for nr in ("1-5", "7", "3, 9", "1-3, 8"):
+            for do in ("", "X"):
+                wz.append({"nr": nr, "gdzie": gdzie or "poczatek", "sektor": "" if gdzie else "A", "do": do})
+    for typ in ("wjazd_poczatkowa", "wjazd_koncowa", "wjazd_posrednia"):
+        for kl1, sek in (("poczatek", ""), ("srodek", ""), ("koniec", ""), ("", "B")):
+            zp = Zapowiedz(typ=typ, wagony=wz, kl1=kl1, kl1_sektor=sek, przesylki="5")
+            zd, pz = zdania_zestawienia(zp)
+            for z in zd:
+                for typ_t, t in b.renderuj_zdanie(z, {k: [zn] for k in pz}):
+                    if typ_t == "txt":
+                        dodaj("zestawienie składu", t)
+    for n in range(1, max_wagon + 1):
+        dodaj("zestawienie składu", S.glowny(n))
+        dodaj("zestawienie składu", S.porzadkowy(n, "m_dop"))
+    for lit in "ABCDEFGH":
+        dodaj("zestawienie składu", lit)
+
     # 2. pociąg, kategorie, przewoźnicy
     for k, kat in zasoby.kategorie.items():
         if k.startswith("_") or not isinstance(kat, dict):
             continue
+        if kat.get("linia") or re.fullmatch(r"[A-ZŁŚ]{1,3}\d{1,3}[a-zA-Z]?", k) or k in LINIE_BEZ_NUMERU:
+            dodaj("pociąg i kategorie", k)
         dodaj("pociąg i kategorie", (kat.get("przed", "") + " pociąg").strip())
         dodaj("pociąg i kategorie", kat.get("mowa"))
     for k, p in zasoby.przewoznicy.items():
@@ -1013,4 +1063,28 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=30, max_peron=10, max_op
         dodaj("przyczyny", p)
     for s in stacje:
         dodaj("stacje", s)
+
+    # 8. wszystko, co wystąpi w próbnych komunikatach (pociągi z rozkładu)
+    stacje_l = {s.lower() for s in stacje}
+    for zp in zapowiedzi:
+        try:
+            zdania = b.buduj(zp) + b.buduj(zp, bez_grzecznosci=True)
+        except Exception:
+            continue
+        for war in (zp.tor, zp.peron, zp.nowy_tor, zp.nowy_peron):     # tor może się zmienić w trakcie dnia
+            for przyp in ("m_mian", "m_dop", "m_msc"):
+                dodaj("tory i perony", S.numer_toru(war, przyp))
+        nazwy_st = {x.strip().lower() for x in [zp.ze, zp.do, zp.skr_od, zp.skr_do, zp.kierunek, *(zp.przez or [])] if x}
+        for zd in zdania:
+            for typ_t, t in zd:
+                if typ_t == "p":
+                    continue
+                if t.strip().lower() in nazwy_st or t.strip().lower() in stacje_l:
+                    dodaj("stacje", t)
+                elif typ_t == "txt":
+                    dodaj("zwroty", t)
+                elif zp.nazwa and t.strip() == zp.nazwa.strip():
+                    dodaj("nazwy pociągów", t)
+                else:
+                    dodaj("pociągi z rozkładu", t)
     return wynik

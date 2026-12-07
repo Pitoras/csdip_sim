@@ -158,6 +158,25 @@ więc IVONA 2 Ewa musi być zainstalowana i aktywowana na danym komputerze.
 
 ## Generowanie fraz z wyprzedzeniem
 
-*Plik → Generuj frazy…* (albo przycisk w Bibliotece): wszystkie frazy, frazy dla wybranej stacji (zwroty + nazwy
-stacji z jej rozkładu), frazy bez nazw stacji albo same nazwy stacji. Przed startem program pyta o potwierdzenie
+*Plik → Generuj frazy…* (albo przycisk w Bibliotece): wszystkie frazy, frazy dla wybranej stacji, frazy bez nazw
+stacji albo same nazwy stacji. Celem jest „wygeneruj raz, potem wszystko z dysku”, więc lista obejmuje:
+
+- stałe zwroty ze wszystkich wzorów (każdy wariant fragmentów opcjonalnych),
+- „pociąg” + kategorie, symbole linii z `kategorie.json`, przewoźników,
+- tory 1–60 i perony 1–15 we wszystkich przypadkach, godziny, minuty, opóźnienia, przyczyny,
+- zestawienie składu: stałe zwroty wzorów III i IV, numery wagonów 1–40, sektory A–H,
+- wszystko, co padnie w zapowiedziach pociągów z rozkładu: program „na sucho” buduje każdy komunikat
+  automatu (wjazd, stoi, odjazd, opóźnienie, odwołanie, przejazd; o czasie i z opóźnieniem) dla każdego
+  pociągu i zbiera nazwy pociągów, symbole linii (S9, RL, SKA2…), kategorie z API, tory typu „2a” czy „101”
+  i stacje. Dla wybranej stacji to jej rozkład; dla „wszystkie” i „bez nazw stacji” – rozkłady zapisane
+  w `dane/rozklad` (każda stacja otwarta kiedyś w oknie „Na żywo”).
+
+Gotowe nagrania są szukane w całym `dane/nagrania`: najpierw w folderze bieżącego głosu, potem w folderach
+o tej samej nazwie głosu (np. `sapi32 – Ewa` przy `sapi – Ewa`), potem w każdym innym podfolderze
+(np. przeniesionym z innego komputera). Nazwa pliku = tekst frazy, wielkość liter bez znaczenia; pliki
+dorzucone w trakcie pracy są widoczne od razu. Wyłączysz to w Ustawieniach („Szukaj gotowych nagrań…”).
+
+Symbol linii jako osobny moduł („S9”) i litera sektora („B”) są wymawiane poprawnie („es dziewięć”, „be”).
+Przy scalaniu modułów brakujący moduł scalony składa się z gotowych drobnych nagrań, więc nic nie leci
+do syntezatora. Przed startem program pyta o potwierdzenie
 (ile fraz i znaków, jakim głosem), w trakcie pokazuje pasek postępu i czas do końca; można przerwać.

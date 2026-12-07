@@ -976,6 +976,8 @@ class Ustawienia(tk.Toplevel):
             ("eleven_style", "ElevenLabs: styl (0–1)", "float", 6),
             ("eleven_seed", "ElevenLabs: seed (puste = losowo)", "str", 12),
             ("tryb", "Tryb syntezy", ("zdania", "moduly"), 0),
+            ("nagrania_wszedzie", "Szukaj gotowych nagrań w całym folderze „nagrania” (podfoldery, inne "
+             "foldery głosu) zanim użyjesz syntezatora", "bool", 0),
             ("moduly_scalaj", "Moduły: łącz krótki stały tekst ze zmienną (np. „na tor drugi”) – mniej plików",
              "bool", 0),
             ("pauza_modul_ms", "Pauza między modułami [ms]", "int", 6),

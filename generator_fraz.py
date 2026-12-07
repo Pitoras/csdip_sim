@@ -1,9 +1,11 @@
 """Generowanie fraz (nagrań fragmentów) w osobnym wątku, z paskiem postępu.
 
 Zakresy:
-  • wszystkie frazy – stałe zwroty, liczebniki, godziny, opóźnienia… i nazwy wszystkich stacji,
-  • frazy dla wybranej stacji – zwroty + nazwy stacji z rozkładu tej stacji (cel, „przez”, skąd),
-  • frazy bez nazw stacji – same zwroty, liczebniki, godziny…,
+  • wszystkie frazy – stałe zwroty, liczebniki, godziny, opóźnienia, zestawienie składu, nazwy wszystkich
+    stacji oraz wszystko z rozkładów zapisanych w dane/rozklad (nazwy pociągów, linie, kategorie, tory),
+  • frazy dla wybranej stacji – zwroty + to, co padnie w zapowiedziach jej pociągów: stacje, nazwy
+    pociągów, symbole linii, kategorie i przewoźnicy, tory i perony (próbne komunikaty z rozkładu),
+  • frazy bez nazw stacji – zwroty, liczebniki, godziny… oraz nazwy pociągów i linie z zapisanych rozkładów,
   • same nazwy stacji – wszystkie stacje z listy.
 Przed startem pyta o potwierdzenie (ile fraz, ile znaków, jakim głosem); można przerwać.
 """
@@ -17,8 +19,8 @@ import engine as E
 TYTUL = "Generowanie fraz"
 ZAKRESY = [
     ("wszystkie", "Wszystkie frazy (zwroty + nazwy wszystkich stacji)"),
-    ("stacja", "Frazy dla wybranej stacji (zwroty + stacje z jej rozkładu)"),
-    ("bez_stacji", "Frazy bez nazw stacji (zwroty, liczebniki, godziny, opóźnienia…)"),
+    ("stacja", "Frazy dla wybranej stacji (zwroty + wszystko z jej rozkładu: stacje, pociągi, linie)"),
+    ("bez_stacji", "Frazy bez nazw stacji (zwroty, liczebniki, godziny, pociągi i linie…)"),
     ("stacje", "Same nazwy stacji (wszystkie)"),
 ]
 
@@ -85,8 +87,8 @@ class OknoGenerowania(tk.Toplevel):
     def _wszystkie_stacje(self):
         return [s["nazwa"] for s in self.app._katalog().stacje]
 
-    def _stacje_z_rozkladu(self, nazwa):
-        """Nazwy stacji z rozkładu wybranej stacji (z okna „Na żywo”, z pamięci rozkładów albo z API)."""
+    def _tablica_stacji(self, nazwa):
+        """Tablica (rozkład) wybranej stacji: z okna „Na żywo”, z pamięci rozkładów albo z API."""
         import live
         kat = self.app._katalog()
         st = next((s for s in kat.stacje if s["nazwa"].lower() == nazwa.strip().lower()), None)
@@ -96,22 +98,47 @@ class OknoGenerowania(tk.Toplevel):
         if st is None:
             raise ValueError(f"Nie znam stacji „{nazwa}”. Pobierz listę stacji w oknie „Na żywo”.")
         t = self.app.tablica_aktywna
-        if t is None or int(t.sid) != int(st["id"]) or not t.nazwy:
+        if t is None or int(t.sid) != int(st["id"]) or not t.postoje:
             t = live.Tablica(live.Klient(self.app.z.cfg.get("api_klucz", "")), int(st["id"]), log=lambda *a: None)
             t.wczytaj_rozklad()
-        nazwy = set(t.nazwy.values())
-        nazwy.add(st["nazwa"])
-        return sorted(n for n in nazwy if n)
+        return t, st["nazwa"]
+
+    def _tablice_zapisane(self):
+        """Rozkłady z dysku i aktywny w oknie „Na żywo” (bez zapytań do API)."""
+        import live
+        tab = {t.sid: t for t in live.tablice_z_pamieci()}
+        t = self.app.tablica_aktywna
+        if t is not None and t.postoje:
+            tab[t.sid] = t
+        return list(tab.values())
+
+    @staticmethod
+    def _probne(tablice, cfg):
+        import live
+        zap = []
+        for t in tablice:
+            zap += live.zapowiedzi_probne(t, cfg)
+        return zap
 
     def _lista(self):
         zakres = self.v_zakres.get()
+        z = self.app.z
         if zakres == "stacje":
-            return [("stacje", s) for s in self._wszystkie_stacje()]
-        if zakres == "bez_stacji":
-            return E.lista_fragmentow(self.app.z, [])
+            z_rozkl = [n for t in self._tablice_zapisane() for n in t.nazwy.values() if n]
+            return [("stacje", s) for s in dict.fromkeys(self._wszystkie_stacje() + z_rozkl)]
         if zakres == "stacja":
-            return E.lista_fragmentow(self.app.z, self._stacje_z_rozkladu(self.v_stacja.get()))
-        return E.lista_fragmentow(self.app.z, self._wszystkie_stacje())
+            t, nazwa = self._tablica_stacji(self.v_stacja.get())
+            stacje = sorted({n for n in t.nazwy.values() if n} | {nazwa})
+            return E.lista_fragmentow(z, stacje, zapowiedzi=self._probne([t], z.cfg))
+        tablice = self._tablice_zapisane()
+        zap = self._probne(tablice, z.cfg)
+        if zakres == "bez_stacji":
+            wszystkie = set(self._wszystkie_stacje())
+            for t in tablice:
+                wszystkie |= set(t.nazwy.values())
+            return E.lista_fragmentow(z, [], zapowiedzi=zap, pomin=wszystkie)
+        stacje = list(dict.fromkeys(self._wszystkie_stacje() + [n for t in tablice for n in t.nazwy.values() if n]))
+        return E.lista_fragmentow(z, stacje, zapowiedzi=zap)
 
     # --- start / praca
     def start(self):
