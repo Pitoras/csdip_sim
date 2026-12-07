@@ -961,7 +961,7 @@ def wymow(tekst: str, wymowa: dict) -> str:
 # ---------------------------------------------------------------- lista fragmentów (tryb modułowy)
 
 def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_opozn=300,
-                     zapowiedzi=(), pomin=(), max_wagon=40):
+                     zapowiedzi=(), pomin=(), max_wagon=40, tory=()):
     """Wszystkie fragmenty, z których tryb „moduly” skleja komunikaty: [(grupa, tekst)], bez powtórzeń.
 
     Grupy: stałe zwroty ze wzorów, pociąg i kategorie, przewoźnicy, tory/perony (wszystkie przypadki),
@@ -1063,6 +1063,11 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
         dodaj("przyczyny", p)
     for s in stacje:
         dodaj("stacje", s)
+
+    # 7b. tory i perony z rozkładów (np. „2a”, „101”, „IV”) we wszystkich przypadkach
+    for war in tory:
+        for przyp in ("m_mian", "m_dop", "m_msc"):
+            dodaj("tory i perony", S.numer_toru(war, przyp))
 
     # 8. wszystko, co wystąpi w próbnych komunikatach (pociągi z rozkładu)
     stacje_l = {s.lower() for s in stacje}

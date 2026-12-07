@@ -3,6 +3,14 @@
 Numeracja: MAJOR.MINOR.PATCH – MINOR to nowe funkcje, PATCH to same poprawki.
 Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy program) i `_kod.zip` (kod źródłowy).
 
+## Niewydane
+
+### Nowe
+- Generator fraz, zakres „wszystkie” i „bez nazw stacji”: opcja pobrania rozkładu całego kraju z API
+  (raz dziennie, zapisywany w `dane/rozklad`), więc nazwy pociągów, symbole linii, kategorie, przewoźnicy
+  oraz tory i perony trafiają na listę bez wybierania konkretnej stacji. W pytaniu przed startem widać,
+  z jakich rozkładów wzięto pociągi.
+
 ## 1.1.0 – 2026-12-07
 
 ### Nowe

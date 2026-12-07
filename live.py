@@ -81,6 +81,24 @@ class Klient:
         return self.get("/api/v1/schedules", stations=str(stacja_id), dateFrom=d_od.isoformat(),
                         dateTo=d_do.isoformat(), fullRoute=True, dictionaries=True)
 
+    def rozklad_kraju(self, d: date, log=lambda *a: None):
+        """Rozkład wszystkich pociągów pasażerskich w kraju na dzień d (bez filtra stacji), strona po stronie."""
+        trasy, slowniki, strona = [], {}, 1
+        while True:
+            j = self.get("/api/v1/schedules", dateFrom=d.isoformat(), dateTo=d.isoformat(), fullRoute=True,
+                         dictionaries=True, page=strona, pageSize=5000)
+            nowe = j.get("routes", [])
+            trasy += nowe
+            for k, v in (j.get("dictionaries") or {}).items():
+                if isinstance(v, dict):
+                    slowniki.setdefault(k, {}).update(v)
+            pg = j.get("pagination") or {}
+            log(f"Rozkład krajowy: strona {strona}, {len(trasy)} pociągów")
+            if not nowe or not pg.get("hasNextPage") or strona >= 40:
+                break
+            strona += 1
+        return {"routes": trasy, "dictionaries": slowniki, "period": {"from": d.isoformat(), "to": d.isoformat()}}
+
     def realizacja(self, stacja_id):
         pociagi, stacje, strona = [], {}, 1
         while True:
@@ -729,3 +747,77 @@ def tablice_z_pamieci(log=lambda *a: None) -> list:
         except Exception as e:
             log(f"{plik}: {e}")
     return wynik
+
+
+# ---------------------------------------------------------------- rozkład całego kraju (generator fraz)
+
+def plik_kraju(d: date):
+    return os.path.join(ROZKLAD, f"kraj_{d.isoformat()}.json")
+
+
+def rozklad_kraju(klient: "Klient", wymus=False, log=lambda *a: None) -> dict:
+    """Rozkład krajowy na dziś: z dysku (raz dziennie), a gdy go nie ma – z API. Stare dni są usuwane."""
+    dzis = date.today()
+    p = plik_kraju(dzis)
+    if not wymus and os.path.exists(p):
+        try:
+            with open(p, encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    j = klient.rozklad_kraju(dzis, log=log)
+    if not j.get("routes"):
+        raise BladAPI("API nie zwróciło żadnych pociągów dla całego kraju.")
+    os.makedirs(ROZKLAD, exist_ok=True)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump(j, f, ensure_ascii=False)
+    for stary in os.listdir(ROZKLAD):
+        if stary.startswith("kraj_") and stary != os.path.basename(p):
+            try:
+                os.remove(os.path.join(ROZKLAD, stary))
+            except OSError:
+                pass
+    return j
+
+
+def dane_kraju(j: dict, cfg: dict):
+    """Z rozkładu krajowego: (próbne zapowiedzi, tory i perony, nazwy stacji).
+
+    Pociągi o tej samej kategorii, przewoźniku i nazwie dają te same frazy, więc z każdej takiej grupy
+    budowany jest jeden postój; tory i perony zbierane są ze wszystkich stacji wszystkich tras."""
+    dc = j.get("dictionaries") or {}
+    nazwy = {int(k): _nazwa(v) for k, v in (dc.get("stations") or {}).items() if str(k).isdigit()}
+    kat_nazwy = {str(k): _nazwa(v) for k, v in (dc.get("commercialCategories") or {}).items()}
+    typy = {str(k): _nazwa(v) for k, v in (dc.get("stopTypes") or {}).items()}
+    d = date.today()
+    t = Tablica(None, 0, log=lambda *a: None)
+    tory, bylo = set(), set()
+    for r in j.get("routes", []):
+        st = sorted(r.get("stations", []), key=lambda s: s.get("orderNumber", 0))
+        if len(st) < 2:
+            continue
+        for s in st:
+            for k in ("arrivalTrack", "departureTrack", "arrivalPlatform", "departurePlatform"):
+                if s.get(k):
+                    tory.add(str(s[k]).strip())
+        for i in sorted({0, len(st) // 2, len(st) - 1}):
+            s = st[i]
+            kat = s.get("departureCommercialCategory") or s.get("arrivalCommercialCategory") \
+                or r.get("commercialCategorySymbol") or ""
+            podpis = (kat, r.get("carrierCode") or "", (r.get("name") or "").strip(), i == 0, i == len(st) - 1)
+            if podpis in bylo:
+                continue
+            bylo.add(podpis)
+            trasa = [(int(x["stationId"]), nazwy.get(int(x["stationId"]), str(x["stationId"])),
+                      typy.get(str(x.get("stopTypeId")), "")) for x in st]
+            p = Postoj(
+                klucz=(r.get("scheduleId"), r.get("orderId"), i), kategoria=kat,
+                kategoria_nazwa=kat_nazwy.get(kat, ""), przewoznik=r.get("carrierCode") or "",
+                numer=r.get("nationalNumber") or "", nazwa=(r.get("name") or "").strip(), trasa=trasa, idx=i,
+                przyj=_czas(d, s.get("arrivalDay"), s.get("arrivalTime")) if i > 0 else None,
+                odj=_czas(d, s.get("departureDay"), s.get("departureTime")) if i < len(st) - 1 else None,
+                peron_p=s.get("arrivalPlatform") or "1", tor_p=s.get("arrivalTrack") or "1",
+                peron_o=s.get("departurePlatform") or "1", tor_o=s.get("departureTrack") or "1",
+                typ_postoju=trasa[i][2])
+            t.postoje[p.klucz] = p
+    return zapowiedzi_probne(t, cfg), sorted(tory), sorted(n for n in nazwy.values() if n)

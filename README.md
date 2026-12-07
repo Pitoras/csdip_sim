@@ -169,8 +169,8 @@ stacji albo same nazwy stacji. Celem jest „wygeneruj raz, potem wszystko z dys
 - wszystko, co padnie w zapowiedziach pociągów z rozkładu: program „na sucho” buduje każdy komunikat
   automatu (wjazd, stoi, odjazd, opóźnienie, odwołanie, przejazd; o czasie i z opóźnieniem) dla każdego
   pociągu i zbiera nazwy pociągów, symbole linii (S9, RL, SKA2…), kategorie z API, tory typu „2a” czy „101”
-  i stacje. Dla wybranej stacji to jej rozkład; dla „wszystkie” i „bez nazw stacji” – rozkłady zapisane
-  w `dane/rozklad` (każda stacja otwarta kiedyś w oknie „Na żywo”).
+  i stacje. Dla wybranej stacji to jej rozkład; dla „wszystkie” i „bez nazw stacji” – rozkład całego
+  kraju z API (opcja w oknie generatora, pobierany raz dziennie) oraz rozkłady zapisane w `dane/rozklad`.
 
 Gotowe nagrania są szukane w całym `dane/nagrania`: najpierw w folderze bieżącego głosu, potem w folderach
 o tej samej nazwie głosu (np. `sapi32 – Ewa` przy `sapi – Ewa`), potem w każdym innym podfolderze

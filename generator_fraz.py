@@ -57,21 +57,26 @@ class OknoGenerowania(tk.Toplevel):
         kat = app._katalog()
         if kat.stacje:
             self.cb_stacja["values"] = [s["nazwa"] for s in kat.stacje[:200]]
+        self.v_kraj = tk.BooleanVar(value=True)
+        self.ch_kraj = ttk.Checkbutton(
+            g, text="pociągi z rozkładu całego kraju (pobierany z API raz dziennie, kilka zapytań)",
+            variable=self.v_kraj)
+        self.ch_kraj.grid(row=5, column=0, columnspan=3, sticky="w", pady=(8, 0))
         self.v_pomin = tk.BooleanVar(value=True)
         ttk.Checkbutton(g, text="pomiń frazy już wygenerowane (i własne nagrania)", variable=self.v_pomin) \
-            .grid(row=5, column=0, columnspan=3, sticky="w", pady=(8, 0))
+            .grid(row=6, column=0, columnspan=3, sticky="w", pady=(2, 0))
         ttk.Label(g, text=f"Głos: {app.lektor.silnik().etykieta()}",
-                  foreground="#555").grid(row=6, column=0, columnspan=3, sticky="w", pady=(2, 6))
-        ttk.Separator(g).grid(row=7, column=0, columnspan=3, sticky="we", pady=4)
+                  foreground="#555").grid(row=7, column=0, columnspan=3, sticky="w", pady=(2, 6))
+        ttk.Separator(g).grid(row=8, column=0, columnspan=3, sticky="we", pady=4)
         self.pasek = ttk.Progressbar(g, length=460, mode="determinate")
-        self.pasek.grid(row=8, column=0, columnspan=3, sticky="we", pady=(4, 2))
+        self.pasek.grid(row=9, column=0, columnspan=3, sticky="we", pady=(4, 2))
         self.v_info = tk.StringVar(value="Wybierz zakres i kliknij „Generuj…”.")
-        ttk.Label(g, textvariable=self.v_info).grid(row=9, column=0, columnspan=3, sticky="w")
+        ttk.Label(g, textvariable=self.v_info).grid(row=10, column=0, columnspan=3, sticky="w")
         self.v_fraza = tk.StringVar()
-        ttk.Label(g, textvariable=self.v_fraza, foreground="#555", width=64).grid(row=10, column=0, columnspan=3,
+        ttk.Label(g, textvariable=self.v_fraza, foreground="#555", width=64).grid(row=11, column=0, columnspan=3,
                                                                                   sticky="w")
         przy = ttk.Frame(g)
-        przy.grid(row=11, column=0, columnspan=3, sticky="e", pady=(10, 0))
+        przy.grid(row=12, column=0, columnspan=3, sticky="e", pady=(10, 0))
         self.b_start = ttk.Button(przy, text="Generuj…", command=self.start)
         self.b_start.pack(side="right", padx=3)
         self.b_stop = ttk.Button(przy, text="Przerwij", command=self.stop, state="disabled")
@@ -82,6 +87,7 @@ class OknoGenerowania(tk.Toplevel):
 
     def _stan(self):
         self.cb_stacja.configure(state="normal" if self.v_zakres.get() == "stacja" else "disabled")
+        self.ch_kraj.configure(state="normal" if self.v_zakres.get() in ("wszystkie", "bez_stacji") else "disabled")
 
     # --- lista fraz
     def _wszystkie_stacje(self):
@@ -130,15 +136,32 @@ class OknoGenerowania(tk.Toplevel):
             t, nazwa = self._tablica_stacji(self.v_stacja.get())
             stacje = sorted({n for n in t.nazwy.values() if n} | {nazwa})
             return E.lista_fragmentow(z, stacje, zapowiedzi=self._probne([t], z.cfg))
+        import live
         tablice = self._tablice_zapisane()
         zap = self._probne(tablice, z.cfg)
+        tory = {v for t in tablice for p in t.postoje.values() for v in (p.tor_p, p.tor_o, p.peron_p, p.peron_o) if v}
+        st_kraj = []
+        zrodla = [f"zapisane rozkłady stacji: {len(tablice)}"] if tablice else []
+        if self.v_kraj.get():
+            try:
+                self.app.ui(lambda: self.v_info.set("Pobieram rozkład całego kraju…"))
+                j = live.rozklad_kraju(live.Klient(z.cfg.get("api_klucz", "")),
+                                       log=lambda m: self.app.ui(lambda m=m: self.v_info.set(m)))
+                zap_k, tory_k, st_kraj = live.dane_kraju(j, z.cfg)
+                zap += zap_k
+                tory |= set(tory_k)
+                zrodla.insert(0, f"rozkład krajowy: {len(j.get('routes', []))} pociągów")
+            except Exception as e:
+                zrodla.insert(0, f"rozkład krajowy niedostępny ({e})")
+        self._zrodla = "; ".join(zrodla) or "brak rozkładów – bez nazw pociągów i linii"
         if zakres == "bez_stacji":
-            wszystkie = set(self._wszystkie_stacje())
+            wszystkie = set(self._wszystkie_stacje()) | set(st_kraj)
             for t in tablice:
                 wszystkie |= set(t.nazwy.values())
-            return E.lista_fragmentow(z, [], zapowiedzi=zap, pomin=wszystkie)
-        stacje = list(dict.fromkeys(self._wszystkie_stacje() + [n for t in tablice for n in t.nazwy.values() if n]))
-        return E.lista_fragmentow(z, stacje, zapowiedzi=zap)
+            return E.lista_fragmentow(z, [], zapowiedzi=zap, pomin=wszystkie, tory=tory)
+        stacje = list(dict.fromkeys(self._wszystkie_stacje() + st_kraj
+                                    + [n for t in tablice for n in t.nazwy.values() if n]))
+        return E.lista_fragmentow(z, stacje, zapowiedzi=zap, tory=tory)
 
     # --- start / praca
     def start(self):
@@ -173,6 +196,8 @@ class OknoGenerowania(tk.Toplevel):
         opis = dict(ZAKRESY)[self.v_zakres.get()]
         if self.v_zakres.get() == "stacja":
             opis += f": {self.v_stacja.get().strip()}"
+        elif self.v_zakres.get() in ("wszystkie", "bez_stacji"):
+            opis += f"\nPociągi, linie i tory z: {getattr(self, '_zrodla', '–')}"
         if not do_zrobienia:
             messagebox.showinfo(TYTUL, f"{opis}\n\nWszystkie {len(teksty)} frazy są już wygenerowane.", parent=self)
             self.b_start.configure(state="normal")
