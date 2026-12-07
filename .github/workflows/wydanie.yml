@@ -1,0 +1,82 @@
+# Wydanie: po wypchnięciu tagu vX.Y.Z buduje CSDIP Sim.exe na Windows i tworzy Release z dwiema paczkami:
+#   CSDIP_Sim_vX.Y.Z_exe.zip – gotowy program,
+#   CSDIP_Sim_vX.Y.Z_kod.zip – kod źródłowy tej wersji (bez folderu .github).
+# Opis wydania: sekcja „## X.Y.Z” z CHANGELOG.md.
+name: Wydanie
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Zgodność tagu z wersja.py
+        shell: python
+        run: |
+          import re, os, sys
+          tag = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          w = re.search(r'WERSJA\s*=\s*"([^"]+)"', open("wersja.py", encoding="utf-8").read()).group(1)
+          if w != tag:
+              sys.exit(f"Tag v{tag} nie zgadza się z wersja.py ({w})")
+
+      - name: Biblioteki
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          python -m pip install -r requirements.txt
+
+      - name: Budowanie exe
+        run: python -m PyInstaller --noconfirm --clean "CSDIP Sim.spec"
+
+      - name: Paczka z exe
+        shell: pwsh
+        run: |
+          $v = "$env:GITHUB_REF_NAME"
+          $d = "pakiet/CSDIP Sim $v"
+          New-Item -ItemType Directory -Force "$d/dane/logotypy", "$d/dane/dzwieki" | Out-Null
+          Copy-Item "dist/CSDIP Sim.exe" "$d/"
+          Copy-Item LICENSE "$d/LICENSE.txt"
+          Copy-Item CHANGELOG.md "$d/"
+          Copy-Item dane/logotypy/CZYTAJ.txt "$d/dane/logotypy/"
+          Copy-Item dane/dzwieki/CZYTAJ.txt "$d/dane/dzwieki/"
+          Compress-Archive -Path "$d" -DestinationPath "CSDIP_Sim_${v}_exe.zip"
+
+      - name: Paczka z kodem
+        shell: pwsh
+        run: |
+          $v = "$env:GITHUB_REF_NAME"
+          git archive --format=zip --prefix="CSDIP Sim $v - kod/" -o "CSDIP_Sim_${v}_kod.zip" HEAD -- . ":(exclude).github"
+
+      - name: Opis wydania z CHANGELOG.md
+        shell: python
+        run: |
+          import os, re
+          w = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          t = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(r"^## " + re.escape(w) + r"\b.*?\n(.*?)(?=^## |\Z)", t, re.S | re.M)
+          opis = (m.group(1).strip() if m else "Zobacz CHANGELOG.md.") + (
+              "\n\n---\n**Pobieranie**\n"
+              "- `CSDIP_Sim_v" + w + "_exe.zip` – gotowy program: rozpakuj i uruchom `CSDIP Sim.exe`. "
+              "Ustawienia i nagrania program trzyma w folderze `dane` obok exe. "
+              "Głos IVONA nie jest dołączony – używane są głosy zainstalowane w Windows (SAPI).\n"
+              "- `CSDIP_Sim_v" + w + "_kod.zip` – kod źródłowy tej wersji (Python 3.10+, "
+              "`pip install -r requirements.txt`, uruchom `CSDIP Sim.pyw`).")
+          open("opis.md", "w", encoding="utf-8").write(opis)
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: CSDIP Sim ${{ github.ref_name }}
+          body_path: opis.md
+          files: |
+            CSDIP_Sim_${{ github.ref_name }}_exe.zip
+            CSDIP_Sim_${{ github.ref_name }}_kod.zip

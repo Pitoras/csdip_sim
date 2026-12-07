@@ -10,6 +10,7 @@ Program do zapowiedzi megafonowych na polskich stacjach. Wzory komunikatów i za
 |---|---|
 | `CSDIP Sim.pyw` | uruchamia program |
 | `LICENSE` | licencja (PL + EN) |
+| `wersja.py`, `CHANGELOG.md` | numer wersji i lista zmian |
 | `app.py` | główne okno: formularz zapowiedzi, menu, Ustawienia, Biblioteka nagrań |
 | `engine.py` | wzory Ipi-9, kategorie, przewoźnicy, budowanie tekstu |
 | `slowa.py` | liczebniki i godziny („na tor czwarty”, „z toru czwartego”, „o godzinie dwunastej”) |

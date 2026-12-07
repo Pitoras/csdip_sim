@@ -1,0 +1,33 @@
+# Zmiany w CSDIP Sim
+
+Numeracja: MAJOR.MINOR.PATCH – MINOR to nowe funkcje, PATCH to same poprawki.
+Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy program) i `_kod.zip` (kod źródłowy).
+
+## 1.1.0 – 2026-12-07
+
+### Nowe
+- Generator fraz w osobnym wątku, używający wybranego systemu TTS: wszystkie frazy, frazy dla wybranej
+  stacji, frazy bez nazw stacji albo same nazwy stacji. Pyta o potwierdzenie (liczba fraz, znaków, głos),
+  pokazuje pasek postępu i czas do końca, można przerwać.
+- Generator obejmuje wszystko, co pada w zapowiedziach: nazwy pociągów, symbole linii, kategorie z API,
+  przewoźników, tory typu „2a” czy „101” (próbne komunikaty automatu dla każdego pociągu z rozkładu),
+  zestawienie składu (numery wagonów, sektory), tory 1–60 i perony 1–15.
+- Opcja sprawdzania, czy w folderze `nagrania` są już jakiekolwiek lokalne pliki frazy (dowolny podfolder,
+  także z innego głosu albo komputera), zanim zostanie wygenerowana przez TTS.
+- Numer wersji w tytule okna i w „O programie”, lista zmian, automatyczne wydania: w każdym osobna
+  paczka z gotowym exe i osobna z kodem źródłowym.
+
+### Poprawki
+- Symbol linii jako osobny moduł („S9”) i litera sektora („B”) wymawiane poprawnie.
+- Myślnik („na odcinku Kutno – Łowicz Główny”) to pauza, a nie osobne nagranie.
+- Zestawienie składu składane z modułów zamiast osobnego nagrania dla każdego pociągu.
+
+## 1.0.0 – 2026-12-07
+
+Pierwsza publiczna wersja pod nazwą CSDIP Sim.
+- Zapowiedzi według wytycznych Ipi-9: formularz, automat „Na żywo” z danymi z API PKP PLK, kolejka
+  z ważnością zapowiedzi, opóźnienia zaokrąglane w górę do 5 minut.
+- Synteza: SAPI (IVONA), Amazon Polly, Edge TTS, ElevenLabs; tryb zdań i modułów ze scalaniem.
+- Tablice odjazdów i przyjazdów (klapkowa, LED, LCD) w oknie programu i w przeglądarce, tryb dzielony,
+  tablice peronowe według Ipi-6 (klapkowa, LED, LCD, TFT), szachownica z układami zapisanymi dla stacji.
+- Licencja: kod otwarty, bez usuwania danych autora i bez sprzedaży.

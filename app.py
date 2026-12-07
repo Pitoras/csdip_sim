@@ -17,6 +17,8 @@ import engine as E
 import slowa as S
 import tts as T
 
+from wersja import WERSJA
+
 TYTUL = "CSDIP Sim"
 AUTOR = "Piotr Lenartowicz – Pitoras"
 
@@ -129,7 +131,7 @@ class App(tk.Tk):
         self._po_id = None
         self._fragmenty = []
 
-        self.title(TYTUL)
+        self.title(f"{TYTUL} {WERSJA}")
         self.geometry("1280x820")
         self.minsize(1100, 700)
         if sys.platform != "win32" and "clam" in ttk.Style().theme_names():
@@ -267,7 +269,8 @@ class App(tk.Tk):
         w = tk.Toplevel(self)
         w.title(f"O programie – {TYTUL}")
         w.transient(self)
-        ttk.Label(w, text=TYTUL, font=("Segoe UI", 16, "bold")).pack(padx=20, pady=(16, 2))
+        ttk.Label(w, text=TYTUL, font=("Segoe UI", 16, "bold")).pack(padx=20, pady=(16, 0))
+        ttk.Label(w, text=f"wersja {WERSJA}").pack(padx=20, pady=(0, 4))
         ttk.Label(w, text="Symulator zapowiedzi głosowych i tablic informacyjnych\n"
                           "na wzór PKP PLK (Ipi-9, Ipi-6)", justify="center").pack(padx=20)
         ttk.Label(w, text=f"Autor: {AUTOR}", font=("Segoe UI", 10, "bold")).pack(padx=20, pady=(10, 2))
