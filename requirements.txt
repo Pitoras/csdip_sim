@@ -1,0 +1,8 @@
+numpy
+pillow         # tablice odjazdów w oknie programu
+requests
+# opcjonalnie – zależnie od wybranego silnika mowy:
+boto3          # Amazon Polly (głos Ewa)
+edge-tts       # Edge TTS online
+miniaudio      # dekodowanie MP3 z Edge TTS
+sounddevice    # odtwarzanie poza Windows (w Windows wystarcza wbudowany winsound)

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Tablica LED</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070f; overflow: hidden; }
+  canvas { display: block; margin: auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="wspolne.js"></script>
+<script src="matryca.js"></script>
+<script>
+"use strict";
+// Tablica LED RGB z modułów 96×64 (w stylu tablic CSDIP / Portalu Pasażera):
+// biały tekst na niebieskim tle, opóźnienie na czerwonym tle, płynne przewijanie stacji pośrednich.
+const U = ustawienia("led", [
+  {klucz: "wiersze", nazwa: "Wiersze", min: 1, max: 30, dom: 9},
+  {klucz: "na_modul", nazwa: "Wierszy na moduł", min: 2, max: 4, dom: 3},
+  {klucz: "panele", nazwa: "Moduły w poziomie", min: 4, max: 16, dom: 8},
+  {klucz: "v", nazwa: "Przewijanie [px/s]", min: 5, max: 120, dom: 32, krok: 5},
+]);
+const E = new Ekran(document.getElementById("c"), {
+  panele: U.panele, wiersze: U.wiersze, naModul: U.na_modul, S: param("s", "auto"), styl: "led", gora: 36,
+  tlo: "#101b4d",
+});
+const V = U.v;                            // prędkość przewijania [px/s] – płynnie, piksel po pikselu
+const f = E.wysWiersza / 21;              // skala czcionek i kolumn względem wiersza 21 px
+const NIEBIESKI = "rgb(22,40,215)", CZERWONY = "rgb(225,20,30)", BIALY = "rgb(255,255,255)";
+const ROZOWY = "rgb(255,215,235)";        // nazwy stacji na tych tablicach są lekko różowawe
+const F = "Arial, 'Liberation Sans', Helvetica, sans-serif";
+
+// kolumny w pikselach matrycy (szerokość = panele × 96)
+const K = (() => {
+  const W = E.W, r = v => Math.round(v * f);
+  const k = {czas: [2, r(40)]};
+  k.op = [k.czas[0] + k.czas[1] + 2, r(34)];
+  k.przew = [k.op[0] + k.op[1] + 2, r(24)];
+  k.nr = [k.przew[0] + k.przew[1] + 2, r(72)];
+  k.cel = [k.nr[0] + k.nr[1] + 2, r(196)];
+  // peron i tor przy prawej krawędzi
+  k.tor = [W - r(24) - 2, r(24)];
+  k.per = [k.tor[0] - r(24) - 2, r(24)];
+  const x = k.cel[0] + k.cel[1] + 4;
+  k.via = [x, Math.max(40, k.per[0] - x - 4)];
+  return k;
+})();
+const px = v => Math.round(v * f) + "px";
+
+let dane = {wiersze: []};
+obserwujDane(d => { dane = d; }, param("odswiez", 15));
+
+function przewoznik(r) { return (r.przew || r.kat || "").toUpperCase().slice(0, 3); }
+function opis(r) {                          // mała przewijana kolumna: numer i nazwa
+  const n = [r.kat, r.numer].filter(Boolean).join(" ");
+  return r.nazwa ? `${n} *** ${r.nazwa.toUpperCase()} ***` : n;
+}
+function via(r) {
+  const t = [];
+  if (r.przez && r.przez.length) t.push(r.przez.join(", "));
+  for (const u of r.uwagi || []) t.push(u);
+  return t.join("   ·   ");
+}
+
+function rysuj(czas) {
+  const g = E.fg, p = czas / 1000 * V;
+  g.fillStyle = NIEBIESKI; g.fillRect(0, 0, E.W, E.H);
+  const w = dane.wiersze || [];
+  for (let i = 0; i < E.wiersze; i++) {
+    const r = w[i], {y, h} = E.wiersz(i);
+    if (!r) continue;
+    const odw = r.odwolany;
+    tekstWKomorce(g, r.godz, K.czas[0], y, K.czas[1], h, `bold ${px(14)} ${F}`, BIALY, null);
+    if (odw || r.opozn > 0) {
+      const m = Math.max(1, Math.round(3 * f));
+      g.fillStyle = CZERWONY; g.fillRect(K.op[0], y + m, K.op[1], h - 2 * m);
+      tekstWKomorce(g, odw ? "odw." : `~${r.opozn}'`, K.op[0], y + m, K.op[1], h - 2 * m, `bold ${px(11)} ${F}`, BIALY, null,
+        {wyr: "center", scisk: 0.7});
+    }
+    tekstWKomorce(g, przewoznik(r), K.przew[0], y, K.przew[1], h, `bold ${px(13)} ${F}`, BIALY, null, {scisk: 0.7});
+    tekstWKomorce(g, opis(r), K.nr[0], y, K.nr[1], h, `${px(9)} ${F}`, BIALY, p * 0.8, {odstep: 24});
+    tekstWKomorce(g, r.cel, K.cel[0], y, K.cel[1], h, `bold ${px(15)} ${F}`, odw ? "rgb(255,170,170)" : ROZOWY, null,
+      {scisk: 0.72});
+    tekstWKomorce(g, via(r), K.via[0], y, K.via[1], h, `${px(13)} ${F}`, ROZOWY, p, {odstep: 60});
+    tekstWKomorce(g, String(r.peron || ""), K.per[0], y, K.per[1], h, `bold ${px(15)} ${F}`, BIALY, null,
+      {wyr: "center", scisk: 0.7});
+    tekstWKomorce(g, String(r.tor || ""), K.tor[0], y, K.tor[1], h, `bold ${px(15)} ${F}`, BIALY, null,
+      {wyr: "center", scisk: 0.7});
+  }
+}
+
+function obudowa(g, e) {
+  const S = e.o.S;
+  g.fillStyle = "#101b4d"; g.fillRect(0, 0, e.szer, e.dy);
+  g.textBaseline = "alphabetic"; g.fillStyle = NAGLOWEK.kolor;
+  g.font = `${18 * S}px ${F}`; g.fillText(NAGLOWEK.pl, e.dx + 2 * S, 21 * S);
+  g.font = `italic ${15 * S}px ${F}`;
+  const xEn = e.dx + 2 * S + g.measureText(NAGLOWEK.pl + "    ").width * 1.15;
+  g.fillText(NAGLOWEK.en, xEn, 21 * S);
+  g.fillText(NAGLOWEK.de, xEn + g.measureText(NAGLOWEK.en + "     ").width, 21 * S);
+  // podpisy kolumn: PL (żółte) / EN / DE (białe, kursywa)
+  const kol = [[K.czas, "Czas", "Time", "Zeit"], [K.op, "Opóźnienie", "Delay", "Verzögerung"],
+    [K.przew, "Pociąg", "Train", "Zug"], [K.cel, NAGLOWEK.celPl.replace("Do stacji", "Stacja docelowa"),
+      NAGLOWEK.celEn, TYP === "przyjazdy" ? "Von" : "Zielbahnhof"],
+    [K.via, "Stacje pośrednie/Informacje dodatkowe", "Via stations/Additional information",
+      "Zwischenstationen/Weitere Informationen"],
+    [K.per, "Peron", "Platform", "Bahnsteig"], [K.tor, "Tor", "Track", "Gleis"]];
+  for (const [k, pl, en, de] of kol) {
+    const x = e.dx + k[0] * S;
+    g.font = `${4.2 * S}px ${F}`; g.fillStyle = NAGLOWEK.kolor; g.fillText(pl, x, 27 * S);
+    g.font = `italic ${3.6 * S}px ${F}`; g.fillStyle = "#e8e8e8";
+    g.fillText(en, x, 30.6 * S); g.fillText(de, x, 34 * S);
+  }
+  if (dane.demo) { g.font = `${3.5 * S}px ${F}`; g.fillStyle = "#7a86b8"; g.textAlign = "right";
+    g.fillText("dane przykładowe – uruchom „Na żywo” w programie", e.szer - e.dx, 8 * S); g.textAlign = "left"; }
+}
+
+function klatka(t) { rysuj(t); E.pokaz(obudowa); requestAnimationFrame(klatka); }
+document.fonts.ready.then(() => requestAnimationFrame(klatka));
+</script>
+</body>
+</html>

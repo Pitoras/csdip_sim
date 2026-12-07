@@ -1,0 +1,6 @@
+Dźwięk tablicy klapkowej.
+
+Jeśli wrzucisz tu plik klapka.wav (nagranie JEDNEJ klapki – jedno „klik-klak”, najlepiej 30–150 ms,
+dowolna częstotliwość próbkowania, mono lub stereo), tablica użyje go zamiast dźwięku syntetycznego:
+przy każdym kroku przewracania miesza tyle kopii (z losowym rozrzutem w czasie i głośności),
+ile klapek akurat się przewraca. Nowy plik działa po ponownym otwarciu okna tablicy.

@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Tablica klapkowa</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b0b; overflow: hidden; }
+  canvas { display: block; margin: auto; }
+  #info { position: fixed; left: 8px; bottom: 6px; color: #777; font: 12px sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="info">kliknij – dźwięk klapek · dwuklik – pełny ekran · ruch myszą / U – ustawienia</div>
+<script src="wspolne.js"></script>
+<script>
+"use strict";
+// ---------------------------------------------------------------- ustawienia
+const W = 1920, H = 1080;
+const U = ustawienia("klapki", [
+  {klucz: "wiersze", nazwa: "Wiersze", min: 3, max: 30, dom: 12},
+  {klucz: "szybkosc", nazwa: "Znaki/s", min: 1, max: 30, dom: 9},
+]);
+const WIERSZY = U.wiersze;
+const ZNAKI_NA_S = U.szybkosc;                    // przeskoków klapki na sekundę
+const CZAS_KLAPKI = Math.min(0.28, 0.9 / ZNAKI_NA_S);
+const ZNAKOW_CEL = 20;
+const FONT = "'Arial Narrow','Roboto Condensed','Liberation Sans Narrow','DejaVu Sans Condensed',Arial,sans-serif";
+
+const ALF_ZNAKI = [" ", ..."AĄBCĆDEĘFGHIJKLŁMNŃOÓPQRSŚTUVWXYZŹŻ0123456789.,-/()'ÄÖÜ"];
+const ALF_CYFRY = [" ", ..."0123456789"];
+const ALF_PERON = [" ", ..."0123456789abcd"];
+
+// ---------------------------------------------------------------- układ (jak tablice Solari na polskich dworcach)
+const Y0 = 205, WYS_W = Math.floor((H - Y0 - 30) / WIERSZY), WYS_K = Math.floor(WYS_W * 0.86);
+const KOL = {
+  godz: {x: 52, w: 38, gap: 4},
+  pociag: {x: 250, w: 225},
+  przez: {x: 490, w: 270},
+  cel: {x: 778, w: 38, gap: 3},
+  peron: {x: 1612, w: 38, gap: 3},
+  opozn: {x: 1720, w: 38, gap: 3},
+};
+
+// ---------------------------------------------------------------- tablice tabliczek przewoźników (napisy, nie logotypy)
+// logotypy przewoźników regionalnych: pliki użytkownika z dane/logotypy/<KOD>.png (serwer programu)
+const LOGO = new Map();          // kod -> wczytany obrazek
+async function wczytajLogotypy() {
+  try {
+    const lista = await (await fetch("api/logotypy.json", {cache: "no-store"})).json();
+    await Promise.all(Object.entries(lista).map(([kod, plik]) => new Promise(ok => {
+      const im = new Image();
+      im.onload = () => { LOGO.set(kod, im); ok(); };
+      im.onerror = ok;
+      im.src = "logotypy/" + encodeURIComponent(plik);
+    })));
+  } catch (e) { /* bez serwera (podgląd z pliku) – zostają tabliczki z napisem */ }
+}
+
+function tabliczka(r) {
+  if (!r) return null;
+  const k = (r.kat || "").toUpperCase(), p = (r.przew || "").toUpperCase();
+  const dalekobiezny = p === "IC" || ["TLK", "EIC", "EIP", "IC", "EC", "EN"].includes(k);
+  const kodLogo = LOGO.has(p) ? p : (LOGO.has(p.replace("Ł", "L")) ? p.replace("Ł", "L") : null);
+  if (!dalekobiezny && kodLogo) return {txt: p, tlo: "#f4f4f2", kol: "#202020", kursywa: false, logo: kodLogo};
+  if (dalekobiezny) {
+    if (k === "TLK") return {txt: "TLK", tlo: "#f4f4f2", kol: "#d2232a", kursywa: true};
+    if (k === "EIP") return {txt: "EIP", tlo: "#c8102e", kol: "#ffffff", kursywa: false};
+    if (k === "EIC") return {txt: "EIC", tlo: "#dcdcdc", kol: "#ffffff", obrys: "#7d7d7d", kursywa: true};
+    if (k === "EC" || k === "EN") return {txt: k, tlo: "#1d3f8a", kol: "#ffffff", kursywa: true};
+    return {txt: "IC", tlo: "#d4202a", kol: "#ffffff", kursywa: true};
+  }
+  const prz = {
+    KS: {txt: "Koleje Śląskie", tlo: "#f4f4f2", kol: "#1e3d8f", kursywa: true},
+    PR: {txt: "POLREGIO", tlo: "#f4f4f2", kol: "#202020", kursywa: false},
+    KM: {txt: "Koleje Mazowieckie", tlo: "#0b7a3b", kol: "#ffffff", kursywa: false},
+    KD: {txt: "Koleje Dolnośląskie", tlo: "#f4f4f2", kol: "#c4161c", kursywa: false},
+    KW: {txt: "Koleje Wielkopolskie", tlo: "#f4f4f2", kol: "#0b4ea2", kursywa: false},
+    LKA: {txt: "ŁKA", tlo: "#f4f4f2", kol: "#e2001a", kursywa: false},
+    "ŁKA": {txt: "ŁKA", tlo: "#f4f4f2", kol: "#e2001a", kursywa: false},
+    SKM: {txt: "SKM", tlo: "#0055a5", kol: "#ffffff", kursywa: false},
+    KML: {txt: "Koleje Małopolskie", tlo: "#f4f4f2", kol: "#00539f", kursywa: false},
+    AR: {txt: "Arriva", tlo: "#00a3b4", kol: "#ffffff", kursywa: false},
+  };
+  return prz[p] || {txt: (k + " " + p).trim() || "?", tlo: "#303030", kol: "#f2e7b0", kursywa: false};
+}
+
+// ---------------------------------------------------------------- grafika jednej klapki
+const KOLOR_ZN = "#f2e9c4", KOLOR_PRZEZ = "#f6d13a";
+const cache = new Map();
+
+function twarz(w, h) {          // pusta klapka
+  const c = new OffscreenCanvas(w, h), g = c.getContext("2d");
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, "#2b2b2b"); gr.addColorStop(0.49, "#1c1c1c"); gr.addColorStop(0.51, "#222");
+  gr.addColorStop(1, "#151515");
+  g.fillStyle = gr; g.beginPath(); g.roundRect(0, 0, w, h, Math.max(2, w * 0.06)); g.fill();
+  return [c, g];
+}
+
+function napis(g, txt, w, h, kolor, rozmiar, waga = "bold", kursywa = false) {
+  g.font = `${kursywa ? "italic " : ""}${waga} ${rozmiar}px ${FONT}`;
+  g.textBaseline = "middle"; g.textAlign = "center";
+  const m = g.measureText(txt).width, sx = Math.min(1, (w * 0.9) / Math.max(1, m));
+  g.save(); g.translate(w / 2, h / 2 + rozmiar * 0.04); g.scale(sx, 1);
+  g.fillStyle = kolor; g.fillText(txt, 0, 0); g.restore();
+}
+
+function obrazZnaku(ch, w, h, kolor = KOLOR_ZN) {
+  const k = "z|" + ch + "|" + w + "|" + h + "|" + kolor;
+  if (cache.has(k)) return cache.get(k);
+  const [c, g] = twarz(w, h);
+  if (ch.trim()) napis(g, ch, w, h, kolor, Math.min(h * 0.78, w * 1.35), "normal");
+  linia(g, w, h); cache.set(k, c); return c;
+}
+
+function obrazSlowa(wart, w, h, rodzaj) {
+  const k = "s|" + rodzaj + "|" + JSON.stringify(wart) + "|" + w;
+  if (cache.has(k)) return cache.get(k);
+  const [c, g] = twarz(w, h);
+  if (rodzaj === "pociag" && wart) {
+    const t = wart;
+    g.fillStyle = t.tlo; g.fillRect(w * 0.03, h * 0.16, w * 0.94, h * 0.68);
+    if (t.logo) {                     // logotyp wpasowany w tabliczkę z zachowaniem proporcji
+      const im = LOGO.get(t.logo), mw = w * 0.94 * 0.92, mh = h * 0.68 * 0.84;
+      const sk = Math.min(mw / im.naturalWidth, mh / im.naturalHeight);
+      const lw = im.naturalWidth * sk, lh = im.naturalHeight * sk;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(im, (w - lw) / 2, (h - lh) / 2, lw, lh);
+      linia(g, w, h); cache.set(k, c); return c;
+    }
+    if (t.obrys) { g.lineWidth = 3; g.strokeStyle = t.obrys; }
+    napis(g, t.txt, w * 0.92, h, t.kol, h * (t.txt.length > 6 ? 0.36 : 0.56), "bold", t.kursywa);
+    if (t.obrys) {
+      g.font = `italic bold ${h * 0.56}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle";
+      g.strokeText(t.txt, w * 0.46, h / 2);
+    }
+  } else if (wart && wart.includes("|")) {
+    // dwie stacje: pierwsza na górnej połówce klapki, druga na dolnej
+    const [a, b] = wart.split("|");
+    for (const [t, dy] of [[a, -h / 4], [b, h / 4]]) {
+      g.save(); g.translate(0, dy); napis(g, t, w, h, KOLOR_PRZEZ, h * 0.36, "normal"); g.restore();
+    }
+  } else if (wart) {
+    const czerw = wart === "ODWOŁANY";
+    napis(g, wart, w, h, czerw ? "#ff5a4a" : KOLOR_PRZEZ, h * 0.5, "normal");
+  }
+  linia(g, w, h); cache.set(k, c); return c;
+}
+
+// „przez”: pierwsza i – jeśli jest – druga ważna stacja (dwie linijki na jednej klapce)
+function przezKlapka(r) {
+  const p = (r.przez_wazne && r.przez_wazne.length ? r.przez_wazne : (r.przez || [])).slice(0, 2);
+  return p.map(x => x.toUpperCase()).join("|");
+}
+
+function linia(g, w, h) {           // szczelina między połówkami + zawiasy
+  g.fillStyle = "#050505"; g.fillRect(0, h / 2 - 1, w, 2);
+  g.fillStyle = "#3a3a3a"; g.fillRect(1, h / 2 - 3, 3, 6); g.fillRect(w - 4, h / 2 - 3, 3, 6);
+}
+
+// ---------------------------------------------------------------- mechanika klapek
+let dzwiek = null;
+function klik() {
+  if (!dzwiek) return;
+  const t = dzwiek.currentTime, src = dzwiek.createBufferSource();
+  src.buffer = dzwiek.bufor; const gn = dzwiek.createGain();
+  gn.gain.value = 0.05 + Math.random() * 0.03;
+  src.connect(gn).connect(dzwiek.destination); src.start(t + Math.random() * 0.01);
+}
+addEventListener("click", () => {
+  if (dzwiek) return;
+  dzwiek = new AudioContext();
+  const n = Math.floor(dzwiek.sampleRate * 0.012), b = dzwiek.createBuffer(1, n, dzwiek.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n / 5));
+  dzwiek.bufor = b; document.getElementById("info").textContent = "dźwięk włączony · dwuklik – pełny ekran";
+});
+
+class Klapka {
+  constructor(x, y, w, h, alfabet, rysuj) {
+    Object.assign(this, {x, y, w, h, alfabet, rysuj});
+    this.idx = 0; this.cel = 0; this.od = 0; this.t = 1;   // t<1 = w trakcie obrotu
+  }
+  ustaw(v) {
+    let i = this.alfabet.indexOf(v);
+    if (i < 0) i = 0;
+    this.cel = i;
+  }
+  gotowa() { return this.idx === this.cel && this.t >= 1; }
+  krok() {                                          // jeden przeskok w przód (zawsze „w dół” alfabetu)
+    if (this.t < 1 || this.idx === this.cel) return;
+    this.od = this.idx; this.idx = (this.idx + 1) % this.alfabet.length; this.t = 0; klik();
+  }
+  aktualizuj(dt) { if (this.t < 1) this.t = Math.min(1, this.t + dt / CZAS_KLAPKI); }
+  narysuj(g) {
+    const {x, y, w, h} = this, hh = h / 2;
+    const nowa = this.rysuj(this.alfabet[this.idx], w, h);
+    if (this.t >= 1) { g.drawImage(nowa, x, y); return; }
+    const stara = this.rysuj(this.alfabet[this.od], w, h);
+    // za klapką: górna połowa nowego znaku, dolna połowa starego
+    g.drawImage(nowa, 0, 0, w, hh, x, y, w, hh);
+    g.drawImage(stara, 0, hh, w, hh, x, y + hh, w, hh);
+    const t = this.t;
+    if (t < 0.5) {                                   // górna połówka starego opada (zgniatana do osi)
+      const k = 1 - t * 2, wys = hh * k;
+      g.drawImage(stara, 0, 0, w, hh, x, y + hh - wys, w, wys);
+      g.fillStyle = `rgba(0,0,0,${0.45 * (1 - k)})`; g.fillRect(x, y + hh - wys, w, wys);
+    } else {                                         // i rozkłada się jako dolna połówka nowego
+      const k = (t - 0.5) * 2, wys = hh * k;
+      g.drawImage(nowa, 0, hh, w, hh, x, y + hh, w, wys);
+      g.fillStyle = `rgba(0,0,0,${0.4 * (1 - k)})`; g.fillRect(x, y + hh, w, wys);
+    }
+  }
+}
+
+// moduły słownikowe (pociąg, „przez”) – pierścień wartości ułożony alfabetycznie
+class Pierscien {
+  constructor() { this.lista = [""]; }
+  dodaj(wartosci) {
+    let zm = false;
+    for (const v of wartosci) if (v && !this.lista.includes(v)) { this.lista.push(v); zm = true; }
+    if (zm) { this.lista.sort((a, b) => a === "" ? -1 : b === "" ? 1 : a.localeCompare(b, "pl")); }
+    return zm;
+  }
+}
+const PIER_POCIAG = new Pierscien(), PIER_PRZEZ = new Pierscien();
+const TABL = new Map();         // klucz tekstowy tabliczki -> opis
+
+// ---------------------------------------------------------------- wiersze
+class Wiersz {
+  constructor(i) {
+    const y = Y0 + i * WYS_W, h = WYS_K;
+    this.klapki = [];
+    const g = KOL.godz;
+    this.godz = [0, 1, 2, 3].map(j => new Klapka(g.x + j * (g.w + g.gap) + (j > 1 ? 14 : 0), y, g.w, h, ALF_CYFRY,
+      (ch, w, h) => obrazZnaku(ch, w, h)));
+    this.pociag = new Klapka(KOL.pociag.x, y, KOL.pociag.w, h, PIER_POCIAG.lista,
+      (v, w, h) => obrazSlowa(v ? TABL.get(v) : null, w, h, "pociag"));
+    this.przez = new Klapka(KOL.przez.x, y, KOL.przez.w, h, PIER_PRZEZ.lista,
+      (v, w, h) => obrazSlowa(v, w, h, "przez"));
+    const c = KOL.cel;
+    this.cel = Array.from({length: ZNAKOW_CEL}, (_, j) => new Klapka(c.x + j * (c.w + c.gap), y, c.w, h, ALF_ZNAKI,
+      (ch, w, h) => obrazZnaku(ch, w, h)));
+    const p = KOL.peron;
+    this.peron = [0, 1].map(j => new Klapka(p.x + j * (p.w + p.gap), y, p.w, h, ALF_PERON,
+      (ch, w, h) => obrazZnaku(ch, w, h)));
+    const o = KOL.opozn;
+    this.opozn = [0, 1, 2].map(j => new Klapka(o.x + j * (o.w + o.gap), y, o.w, h, ALF_CYFRY,
+      (ch, w, h) => obrazZnaku(ch, w, h, "#ffb03a")));
+    this.klapki = [...this.godz, this.pociag, this.przez, ...this.cel, ...this.peron, ...this.opozn];
+    this.y = y;
+  }
+  ustaw(r) {
+    const godz = r ? r.godz.replace(":", "") : "    ";
+    this.godz.forEach((k, j) => k.ustaw(godz[j] || " "));
+    this.pociag.ustaw(r ? kluczTabl(r) : "");
+    this.przez.ustaw(r ? (r.odwolany ? "ODWOŁANY" : przezKlapka(r)) : "");
+    const cel = skroc(r ? r.cel.toUpperCase() : "", ZNAKOW_CEL).padEnd(ZNAKOW_CEL, " ");
+    this.cel.forEach((k, j) => k.ustaw(cel[j]));
+    const per = r ? String(r.peron || "").replace(/\s/g, "") : "";
+    const perTxt = per.length >= 2 ? per.slice(0, 2) : (" " + per).slice(-2);
+    this.peron.forEach((k, j) => k.ustaw(perTxt[j]));
+    const op = r && !r.odwolany && r.opozn > 0 ? String(Math.min(999, r.opozn)) : "";
+    const opTxt = op.padStart(3, " ");
+    this.opozn.forEach((k, j) => k.ustaw(opTxt[j]));
+  }
+  gotowy() { return this.klapki.every(k => k.gotowa()); }
+}
+
+function kluczTabl(r) {
+  const t = tabliczka(r), k = t.txt + "|" + t.tlo + "|" + (t.logo || "");
+  TABL.set(k, t); return k;
+}
+
+const SKROTY = [[/GŁÓWNY|GŁÓWNA|GŁÓWNE/g, "GŁ."], [/CENTRALNA/g, "CENTR."], [/WSCHODNIA|WSCHODNI/g, "WSCH."],
+  [/ZACHODNIA|ZACHODNI/g, "ZACH."], [/POŁUDNIOWY|POŁUDNIOWA/g, "PŁD."], [/PÓŁNOCNY|PÓŁNOCNA/g, "PŁN."],
+  [/WIELKOPOLSKI/g, "WLKP."], [/MAZOWIECKI/g, "MAZ."], [/UZDROWISKO/g, "UZDR."]];
+function skroc(t, n) {
+  t = t.replace(/[„”"]/g, "");
+  if (t.length > n) for (const [re, s] of SKROTY) { t = t.replace(re, s); if (t.length <= n) break; }
+  return [...t].map(ch => ALF_ZNAKI.includes(ch) ? ch : " ").join("").slice(0, n);
+}
+
+const wiersze = Array.from({length: WIERSZY}, (_, i) => new Wiersz(i));
+let kolejka = [];               // wiersze czekające na przewrócenie – po jednym naraz
+
+function noweDane(dane) {
+  const w = dane.wiersze || [];
+  // pierścienie słów mogą się przestawić (sortowanie) – zapamiętujemy wartości, nie numery
+  const slowne = wiersze.flatMap(wr => [wr.pociag, wr.przez]);
+  const pam = slowne.map(k => [k.alfabet[k.idx], k.alfabet[k.cel], k.alfabet[k.od]]);
+  PIER_POCIAG.dodaj(w.map(kluczTabl));
+  PIER_PRZEZ.dodaj(w.map(r => r.odwolany ? "ODWOŁANY" : przezKlapka(r)));
+  slowne.forEach((k, i) => {
+    const [a, c, o] = pam[i];
+    k.idx = Math.max(0, k.alfabet.indexOf(a)); k.cel = Math.max(0, k.alfabet.indexOf(c));
+    k.od = Math.max(0, k.alfabet.indexOf(o));
+  });
+  stacja = dane.stacja || "";
+  wiersze.forEach((wr, i) => {
+    const cele = wr.klapki.map(k => k.cel);
+    wr.ustaw(w[i]);
+    if (wr.klapki.some((k, j) => k.cel !== cele[j] || !k.gotowa()) && !kolejka.includes(wr)) kolejka.push(wr);
+  });
+  kolejka.sort((a, b) => a.y - b.y);
+}
+
+// ---------------------------------------------------------------- tło (rysowane raz)
+let stacja = "", tlo = null;
+function rysujTlo() {
+  const c = new OffscreenCanvas(W, H), g = c.getContext("2d");
+  g.fillStyle = "#101010"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#161616"; g.fillRect(30, 30, W - 60, H - 50);
+  g.strokeStyle = "#2a2a2a"; g.lineWidth = 4; g.strokeRect(30, 30, W - 60, H - 50);
+  g.fillStyle = NAGLOWEK.kolor; g.textAlign = "center"; g.textBaseline = "alphabetic";
+  g.font = `bold 92px 'Arial Black',Arial,sans-serif`;
+  g.letterSpacing = "10px";
+  g.fillText(NAGLOWEK.pl.toUpperCase(), W / 2, 125);
+  g.letterSpacing = "0px";
+  g.font = `bold 28px Arial,sans-serif`;
+  const yN = Y0 - 22;
+  const sr = (k, n) => k.x + (n * (k.w + k.gap) - k.gap) / 2;
+  const nag = [["GODZ.", KOL.godz.x + 2 * (KOL.godz.w + KOL.godz.gap) + 6], ["POCIĄG", KOL.pociag.x + KOL.pociag.w / 2],
+    ["PRZEZ", KOL.przez.x + KOL.przez.w / 2], [NAGLOWEK.celPl.toUpperCase(), sr(KOL.cel, ZNAKOW_CEL)],
+    ["PERON", sr(KOL.peron, 2)], ["OPÓŹN.", sr(KOL.opozn, 3)]];
+  for (const [t, x] of nag) g.fillText(t, x, t === "OPÓŹN." ? yN - 16 : yN);
+  g.font = `bold 20px Arial,sans-serif`; g.fillText("[MIN]", sr(KOL.opozn, 3), yN + 4);
+  // listwy między wierszami
+  g.fillStyle = "#0c0c0c";
+  for (let i = 0; i <= WIERSZY; i++) g.fillRect(40, Y0 + i * WYS_W - (WYS_W - WYS_K) / 2 - 2, W - 80, 3);
+  // kropka między godziną a minutą
+  return c;
+}
+
+// ---------------------------------------------------------------- pętla
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+function dopasuj() {
+  const s = Math.min(innerWidth / W, innerHeight / H);
+  cv.width = Math.round(W * s * devicePixelRatio); cv.height = Math.round(H * s * devicePixelRatio);
+  cv.style.width = W * s + "px"; cv.style.height = H * s + "px";
+  cv.style.marginTop = (innerHeight - H * s) / 2 + "px";
+}
+addEventListener("resize", dopasuj); dopasuj();
+
+let ost = performance.now(), akum = 0;
+function klatka(t) {
+  const dt = Math.min(0.1, (t - ost) / 1000); ost = t;
+  akum += dt;
+  const krok = 1 / ZNAKI_NA_S;
+  while (akum >= krok) {
+    akum -= krok;
+    while (kolejka.length && kolejka[0].gotowy()) kolejka.shift();
+    if (kolejka.length) kolejka[0].klapki.forEach(k => k.krok());
+  }
+  wiersze.forEach(w => w.klapki.forEach(k => k.aktualizuj(dt)));
+  if (!tlo) tlo = rysujTlo();
+  const s = cv.width / W;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.drawImage(tlo, 0, 0);
+  for (const w of wiersze) {
+    for (const k of w.klapki) k.narysuj(ctx);
+    ctx.fillStyle = KOLOR_ZN;                         // kropka HH.MM
+    const kr = Math.max(4, Math.min(8, WYS_K * 0.12));
+    ctx.fillRect(KOL.godz.x + 2 * (KOL.godz.w + KOL.godz.gap) + 7 - kr / 2, w.y + WYS_K * 0.68, kr, kr);
+  }
+  requestAnimationFrame(klatka);
+}
+Promise.all([document.fonts.ready, wczytajLogotypy()]).then(() => { obserwujDane(noweDane, param("odswiez", 15)); requestAnimationFrame(klatka); });
+</script>
+</body>
+</html>

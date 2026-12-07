@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+build/
+dist/
+
+# Dane użytkownika – powstają przy pierwszym starcie (klucze API, nagrania, ustawienia)
+dane/*
+!dane/dzwieki/
+dane/dzwieki/*
+!dane/dzwieki/CZYTAJ.txt
+!dane/logotypy/
+dane/logotypy/*
+!dane/logotypy/CZYTAJ.txt

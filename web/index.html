@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Tablice – CSDIP Sim</title>
+<style>
+  body { background: #101b4d; color: #f1ede1; font: 18px Arial, sans-serif; margin: 40px; }
+  h1 { color: #f7d93a; font-weight: normal; }
+  a { color: #fff; display: inline-block; margin: 6px 18px 6px 0; padding: 10px 16px; background: #1c34c8;
+      text-decoration: none; border-radius: 4px; }
+  a:hover { background: #2b46e6; }
+  p { color: #aab3d8; font-size: 14px; max-width: 900px; line-height: 1.5; }
+  code { color: #fff; }
+</style>
+</head>
+<body>
+<h1>Tablice</h1>
+<div>Odjazdy:
+  <a href="klapki.html?typ=odjazdy">Klapkowa</a><a href="led.html?typ=odjazdy">LED</a><a href="lcd.html?typ=odjazdy">LCD</a>
+</div>
+<div>Przyjazdy:
+  <a href="klapki.html?typ=przyjazdy">Klapkowa</a><a href="led.html?typ=przyjazdy">LED</a><a href="lcd.html?typ=przyjazdy">LCD</a>
+</div>
+<p>Dwuklik na tablicy = pełny ekran. Dane bierze z okna „Na żywo” w programie; bez niego pokazuje przykładowe.<br>
+Parametry w adresie: <code>&amp;panele=8</code> (liczba modułów 96×64 w poziomie), <code>&amp;bloki=3</code>
+(rzędy modułów, 3 pociągi na moduł), <code>&amp;s=4</code> (wielkość diody w pikselach monitora, domyślnie
+dopasowana do okna), <code>&amp;v=32</code> (LED: przewijanie px/s), <code>&amp;krok=500</code> (LCD: ms na 1 px),
+<code>&amp;wiersze=12</code>, <code>&amp;szybkosc=3</code> (klapki: przeskoków na sekundę).</p>
+</body>
+</html>

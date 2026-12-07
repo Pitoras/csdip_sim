@@ -1,0 +1,18 @@
+Logotypy przewoźników regionalnych dla tablicy klapkowej.
+
+Wrzuć tutaj pliki nazwane kodem przewoźnika z API PLK, np.:
+  KS.png   Koleje Śląskie
+  KM.png   Koleje Mazowieckie
+  PR.png   POLREGIO
+  KD.png   Koleje Dolnośląskie
+  KW.png   Koleje Wielkopolskie
+  LKA.png  Łódzka Kolej Aglomeracyjna
+  KML.png  Koleje Małopolskie
+  SKM.png  SKM Trójmiasto / Warszawa
+  WKD.png  Warszawska Kolej Dojazdowa
+  AR.png   Arriva
+
+Formaty: PNG (najlepiej z przezroczystym tłem), WEBP, JPG, GIF.
+Logo jest wpasowywane w białą tabliczkę z zachowaniem proporcji, przezroczyste marginesy są obcinane.
+Przewoźnik bez pliku dostaje tabliczkę z napisem. Pociągi PKP Intercity zostają przy tabliczkach kategorii.
+Nowe pliki działają po zmianie rozmiaru / ustawień okna tablicy (w przeglądarce: po odświeżeniu strony).

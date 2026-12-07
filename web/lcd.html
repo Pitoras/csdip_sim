@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Tablica LCD</title>
+<style>
+  @font-face { font-family: "KZL8"; src: url("czcionki/KZL_8.ttf"); }
+  @font-face { font-family: "KZL16"; src: url("czcionki/KZL_16.ttf"); }
+  @font-face { font-family: "KZL26"; src: url("czcionki/KZL_26.ttf"); }
+  html, body { margin: 0; height: 100%; background: #0a0f2a; overflow: hidden; }
+  canvas { display: block; margin: auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="wspolne.js"></script>
+<script src="matryca.js"></script>
+<script>
+"use strict";
+// Tablica LCD (monochromatyczne panele 96×64, białe na niebieskim), czcionki pikselowe KZŁ.
+// Tekst przesuwa się skokowo: 1 piksel co 0,25 s. Między znakami 1 px przerwy.
+const U = ustawienia("lcd", [
+  {klucz: "wiersze", nazwa: "Wiersze", min: 1, max: 30, dom: 9},
+  {klucz: "na_modul", nazwa: "Wierszy na moduł", min: 2, max: 4, dom: 3},
+  {klucz: "panele", nazwa: "Moduły w poziomie", min: 4, max: 16, dom: 8},
+  {klucz: "krok_ms", nazwa: "Przewijanie [ms/px]", min: 50, max: 2000, dom: 250, krok: 50},
+]);
+const E = new Ekran(document.getElementById("c"), {
+  panele: U.panele, wiersze: U.wiersze, naModul: U.na_modul, S: param("s", "auto"), styl: "lcd", gora: 46,
+  bok: 7, przerwa: 4, tlo: "#1e2a5c",
+});
+const KROK_MS = U.krok_ms;
+const TLO_LCD = [34, 52, 235], TXT_LCD = [245, 245, 255];
+const F_OBUD = "Tahoma, Verdana, 'DejaVu Sans', sans-serif";          // napisy na obudowie (nadruk)
+
+// Czcionki pikselowe KZŁ – rozmiar, przy którym kontury trafiają w siatkę pikseli, i wysokości [px]
+const KZL = {
+  8: {font: "11px KZL8", asc: 10, desc: 1, szer: 6},
+  16: {font: "19px KZL16", asc: 16, desc: 2, szer: 12},
+  26: {font: "31px KZL26", asc: 26, desc: 4, szer: 18},
+};
+// duża (godzina, stacja, peron) i mała (numer, „przez”, uwagi) – zależnie od wysokości wiersza
+const ZESTAW = {2: [KZL[26], KZL[16]], 3: [KZL[16], KZL[8]], 4: [KZL[8], KZL[8]]}[E.o.naModul];
+const [DUZA, MALA] = ZESTAW;
+const baza = (fnt, h) => Math.floor((h - fnt.asc - fnt.desc) / 2) + fnt.asc;
+
+const K = (() => {
+  const W = E.W, d = DUZA.szer + 1, m = MALA.szer + 1;
+  const k = {czas: [1, d * 5 - 4]};                       // „04:21” (dwukropek węższy)
+  k.poc = [k.czas[0] + k.czas[1] + 3, m * 15];
+  k.cel = [k.poc[0] + k.poc[1] + 3, Math.round(W * 0.27)];
+  const uw = Math.round(W * 0.19), prawa = W - uw - 2;
+  k.przew = [prawa - d * 2 - 4, d * 2 + 2];
+  k.per = [k.przew[0] - d * 2 - 4, d * 2 + 2];               // 2 znaki (peron 10+), mieści też podpis
+  k.via = [k.cel[0] + k.cel[1] + 4, k.per[0] - (k.cel[0] + k.cel[1] + 4) - 3];
+  k.uw = [prawa + 1, uw];
+  return k;
+})();
+
+let dane = {wiersze: []};
+let krok = 0;
+
+function rysuj() {
+  const g = E.fg;
+  g.fillStyle = "#000"; g.fillRect(0, 0, E.W, E.H);
+  const w = dane.wiersze || [];
+  for (let i = 0; i < E.wiersze; i++) {
+    const r = w[i], {y, h} = E.wiersz(i);
+    if (!r) continue;
+    const bD = baza(DUZA, h), bM = baza(MALA, h);
+    tekstWKomorce(g, r.godz, K.czas[0], y, K.czas[1], h, DUZA.font, "#fff", null, {rozstaw: 1, baza: bD});
+    // pociąg: kategoria i numer, nazwa w odwróconym polu (jak na tablicach LCD)
+    const nr = [r.kat, r.numer].filter(Boolean).join(" ");
+    const szerNr = Math.min(K.poc[1], (nr.length + 1) * (MALA.szer + 1));
+    tekstWKomorce(g, nr, K.poc[0], y, szerNr, h, MALA.font, "#fff", null, {rozstaw: 1, baza: bM});
+    if (r.nazwa) {
+      const x0 = K.poc[0] + szerNr, sz = K.poc[1] - szerNr, m = Math.max(1, Math.round((h - MALA.asc - MALA.desc) / 2) - 1);
+      if (sz > (MALA.szer + 1) * 2) {
+        g.fillStyle = "#fff"; g.fillRect(x0, y + m, sz, h - 2 * m);
+        tekstWKomorce(g, r.nazwa.toUpperCase(), x0 + 1, y, sz - 2, h, MALA.font, "#000", krok, {rozstaw: 1, baza: bM, odstep: 24});
+      }
+    }
+    tekstWKomorce(g, r.cel, K.cel[0], y, K.cel[1], h, DUZA.font, "#fff", krok, {rozstaw: 1, baza: bD, odstep: 30});
+    tekstWKomorce(g, (r.przez || []).join(", "), K.via[0], y, K.via[1], h, MALA.font, "#fff", krok,
+      {rozstaw: 1, baza: bM, odstep: 30});
+    // peron i przewoźnik tą samą czcionką co godzina; gdy się nie mieszczą – przewijają się
+    tekstWKomorce(g, String(r.peron || ""), K.per[0], y, K.per[1], h, DUZA.font, "#fff", krok,
+      {rozstaw: 1, baza: bD, wyr: "center", odstep: 2 * DUZA.szer});
+    tekstWKomorce(g, r.przew || "", K.przew[0], y, K.przew[1], h, DUZA.font, "#fff", krok,
+      {rozstaw: 1, baza: bD, wyr: "center", odstep: 2 * DUZA.szer});
+    const uw = (r.uwagi || []).join("   ");
+    if (uw) {
+      const m = Math.max(1, Math.round((h - MALA.asc - MALA.desc) / 2) - 1);
+      g.fillStyle = "#fff"; g.fillRect(K.uw[0], y + m, K.uw[1], h - 2 * m);
+      tekstWKomorce(g, uw, K.uw[0] + 1, y, K.uw[1] - 2, h, MALA.font, "#000", krok, {rozstaw: 1, baza: bM, odstep: 30});
+    }
+  }
+  E.progLCD(TLO_LCD, TXT_LCD);         // monochromatyczne LCD – bez półtonów
+}
+
+function obudowa(g, e) {
+  const S = e.o.S;
+  g.textBaseline = "alphabetic"; g.fillStyle = NAGLOWEK.kolor;
+  g.font = `${20 * S}px ${F_OBUD}`; g.fillText(NAGLOWEK.pl, e.dx, 18 * S);
+  g.font = `italic ${14 * S}px ${F_OBUD}`;
+  g.fillText(NAGLOWEK.en, e.dx + g.measureText(NAGLOWEK.pl).width * 1.45 + 10 * S, 18 * S);
+  const kol = [[K.czas, "Czas", "Time"], [K.poc, "Pociąg", "Train"],
+    [K.cel, TYP === "przyjazdy" ? "Z" : "Do", NAGLOWEK.celEn], [K.via, "Przez", "Via"],
+    [K.per, "Peron", "Platform"], [K.przew, "Przew.", "Operator"], [K.uw, "Uwagi", "Remarks"]];
+  for (const [k, pl, en] of kol) {
+    const x = e.dx + k[0] * S;
+    // podpis dopasowany do szerokości kolumny (wąskie: peron, przewoźnik), ale nie mniejszy niż 6 / 4,5
+    const zmiesc = (t, maks, min, styl = "") => {
+      g.font = `${styl}${maks * S}px ${F_OBUD}`;
+      const sz = g.measureText(t).width, dost = (k[1] - 2) * S;
+      if (sz > dost) g.font = `${styl}${Math.max(min, maks * dost / sz) * S}px ${F_OBUD}`;
+    };
+    g.fillStyle = NAGLOWEK.kolor;
+    zmiesc(pl, 8, 6); g.fillText(pl, x, 33 * S);
+    zmiesc(en, 6, 4.5, "italic "); g.fillText(en, x, 41 * S);
+  }
+  zegar(g, e.szer - e.dx - 16 * S, 16 * S, 14 * S);
+  if (dane.demo) { g.font = `${3.5 * S}px ${F_OBUD}`; g.fillStyle = "#7a86b8";
+    g.fillText("dane przykładowe – uruchom „Na żywo” w programie", e.szer / 2, 8 * S); }
+}
+
+function klatka() { E.pokaz(obudowa); requestAnimationFrame(klatka); }
+Promise.all(["11px KZL8", "19px KZL16", "31px KZL26"].map(f => document.fonts.load(f))).finally(() => {
+  obserwujDane(d => { dane = d; rysuj(); }, param("odswiez", 15));
+  setInterval(() => { krok++; rysuj(); }, KROK_MS);
+  rysuj(); requestAnimationFrame(klatka);
+});
+</script>
+</body>
+</html>

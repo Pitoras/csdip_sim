@@ -1,0 +1,67 @@
+CSDIP Sim – Licencja
+Copyright (c) 2026 Piotr Lenartowicz – Pitoras
+
+Kod źródłowy programu CSDIP Sim jest otwarty. Każdy może go bezpłatnie
+używać, czytać, kopiować, zmieniać, łączyć z innymi programami i
+rozpowszechniać, w oryginale albo po zmianach, na dwóch warunkach:
+
+1. Zachowanie danych autora.
+   Nie wolno usuwać ani zmieniać informacji o oryginalnym autorze
+   (Piotr Lenartowicz – Pitoras), tej licencji ani informacji o prawach
+   autorskich – ani w kodzie źródłowym, ani w programie (okno
+   „O programie”), ani w dokumentacji. Kto rozpowszechnia zmienioną
+   wersję, może dopisać siebie jako autora zmian, ale musi zostawić
+   dane oryginalnego autora i zaznaczyć, że wersja została zmieniona.
+
+2. Zakaz sprzedaży.
+   Programu, jego kodu i wersji zmienionych nie wolno sprzedawać ani
+   udostępniać odpłatnie, także jako części innego płatnego produktu
+   lub płatnej usługi. Każda kopia i każda wersja zmieniona musi być
+   rozpowszechniana bezpłatnie i na warunkach tej licencji, razem z
+   tym plikiem.
+
+Program jest udostępniany „tak jak jest”, bez żadnej gwarancji, w tym
+gwarancji przydatności do określonego celu. Autor nie odpowiada za
+szkody wynikłe z jego użycia. CSDIP Sim jest symulatorem tworzonym
+hobbystycznie i nie jest związany z PKP Polskie Linie Kolejowe S.A.
+ani z innymi spółkami kolejowymi.
+
+Licencja obejmuje kod i pliki autora. Elementy pochodzące od innych
+(np. czcionki, logotypy przewoźników, głosy syntezatorów, usługi TTS,
+dane z API PKP PLK) podlegają własnym warunkom ich właścicieli.
+
+------------------------------------------------------------------------
+
+CSDIP Sim – License (English translation)
+Copyright (c) 2026 Piotr Lenartowicz – Pitoras
+
+The source code of CSDIP Sim is open. Anyone may use, read, copy,
+modify, combine with other software and distribute it free of charge,
+in original or modified form, under two conditions:
+
+1. Keep the author's credits.
+   You may not remove or alter the information about the original
+   author (Piotr Lenartowicz – Pitoras), this license, or the copyright
+   notice – in the source code, in the program (the "About" window) or
+   in the documentation. A modified version may add its own authors,
+   but must keep the original author's credits and state that it has
+   been modified.
+
+2. No selling.
+   The program, its code and modified versions may not be sold or
+   provided for a fee, including as part of another paid product or
+   paid service. Every copy and every modified version must be
+   distributed free of charge, under the terms of this license and
+   together with this file.
+
+The program is provided "as is", without warranty of any kind,
+including fitness for a particular purpose. The author is not liable
+for any damage resulting from its use. CSDIP Sim is a hobby simulator
+and is not affiliated with PKP Polskie Linie Kolejowe S.A. or any other
+railway company.
+
+This license covers the author's own code and files. Third-party
+elements (e.g. fonts, operator logos, synthesizer voices, TTS services,
+PKP PLK API data) are subject to their owners' own terms.
+
+In case of any discrepancy, the Polish version prevails.
