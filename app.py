@@ -979,8 +979,8 @@ class Ustawienia(tk.Toplevel):
             ("eleven_style", "ElevenLabs: styl (0–1)", "float", 6),
             ("eleven_seed", "ElevenLabs: seed (puste = losowo)", "str", 12),
             ("tryb", "Tryb syntezy", ("zdania", "moduly"), 0),
-            ("nagrania_wszedzie", "Szukaj gotowych nagrań w całym folderze „nagrania” (podfoldery, inne "
-             "foldery głosu) zanim użyjesz syntezatora", "bool", 0),
+            ("nagrania_wszedzie", "Przed syntezą szukaj gotowych nagrań w całym folderze „nagrania” "
+             "(podfoldery, inne głosy)", "bool", 0),
             ("moduly_scalaj", "Moduły: łącz krótki stały tekst ze zmienną (np. „na tor drugi”) – mniej plików",
              "bool", 0),
             ("pauza_modul_ms", "Pauza między modułami [ms]", "int", 6),
@@ -1043,7 +1043,9 @@ class Ustawienia(tk.Toplevel):
         sb = ttk.Scrollbar(self, orient="vertical", command=can.yview)
         f = ttk.Frame(can)
         f.bind("<Configure>", lambda e: can.configure(scrollregion=can.bbox("all")))
-        can.create_window((0, 0), window=f, anchor="nw")
+        okno_f = can.create_window((0, 0), window=f, anchor="nw")
+        f.columnconfigure(0, weight=1)
+        can.bind("<Configure>", lambda e: can.itemconfigure(okno_f, width=max(e.width, f.winfo_reqwidth())))
         can.configure(yscrollcommand=sb.set)
         dol = ttk.Frame(self)
         dol.pack(side="bottom", fill="x", padx=8, pady=8)
@@ -1057,13 +1059,19 @@ class Ustawienia(tk.Toplevel):
         for r, (sekcja, pola) in enumerate(self.POLA):
             lf = ttk.LabelFrame(f, text=sekcja)
             lf.grid(row=r, column=0, sticky="we", padx=8, pady=6)
+            lf.columnconfigure(1, weight=1)
             for i, (k, etyk, typ, szer) in enumerate(pola):
-                ttk.Label(lf, text=etyk).grid(row=i, column=0, sticky="e", padx=(8, 4), pady=2)
                 val = self.z.cfg.get(k, E.DOMYSLNA_KONFIG.get(k))
                 if typ == "bool":
+                    # pole wyboru z opisem po prawej – długie opisy nie rozpychają kolumny etykiet
                     v = tk.BooleanVar(value=bool(val))
-                    ttk.Checkbutton(lf, variable=v).grid(row=i, column=1, sticky="w")
-                elif typ == "tts":
+                    tk.Checkbutton(lf, variable=v, text=etyk, anchor="w", justify="left", wraplength=430) \
+                        .grid(row=i, column=1, columnspan=2, sticky="w", pady=1)
+                    self.uv[k] = (v, typ)
+                    continue
+                ttk.Label(lf, text=etyk, wraplength=300, justify="right", anchor="e").grid(
+                    row=i, column=0, sticky="e", padx=(8, 4), pady=2)
+                if typ == "tts":
                     v = tk.StringVar(value=T.OPISY.get(val, val))
                     cb = ttk.Combobox(lf, textvariable=v, values=list(T.OPISY.values()), state="readonly",
                                       width=38)

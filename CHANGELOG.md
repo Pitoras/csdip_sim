@@ -15,6 +15,8 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Własne nagrania i próbka klapki w dowolnym formacie WAV: oprócz PCM 8/16/24/32 bit także 32- i 64-bitowy
   float (np. eksport z Audacity), A-law/µ-law, WAV wielokanałowy (EXTENSIBLE), RF64 i pliki z blokami
   metadanych (bext, LIST). Wcześniej moduł `wave` Pythona odrzucał wszystko poza całkowitym PCM.
+- Okno ustawień: opisy pól wyboru po prawej stronie i zawijane długie etykiety – nic nie rozpycha się
+  w bok, przyciski („Wykryj głosy”, „Załóż darmowy klucz…”) mieszczą się w oknie.
 
 ## 1.1.0 – 2026-12-07
 
