@@ -82,11 +82,29 @@ class Bazowa:
         self.dane = {"perony": [], "pociagi": [], "nastepne": {}}
         self.t0 = time.monotonic()
 
-    def podpis(self, x, y, px, kolor="#9aa3b5", anchor="sw"):
-        """Mały napis na obudowie: którego peronu i toru dotyczy wyświetlacz."""
-        t = f"Peron {self.peron or '–'} · tor {self.tor or '–'}"
-        ff = T.rodzina_tk(self.cv, "Arial", "Liberation Sans", "DejaVu Sans")
-        self.cv.create_text(x, y, text=t, anchor=anchor, fill=kolor, font=(ff, -max(9, int(px)), "bold"))
+    def obudowa(self, w, h, tw, th, rama=0.04, pas=0.17, kolor="#1d1f24", obrys="#0d0e11", napisy="#ffffff",
+                wnetrze=None):
+        """Obudowa z pasem u góry: „peron 1 / platform    tor 11 / track” jak na wyświetlaczach PLK.
+        tw×th – wymiary ekranu w umownych jednostkach. Zwraca (skala, x ekranu, y ekranu, wysokość pasa)."""
+        r, p = th * rama, th * pas
+        cw, ch = tw + 2 * r, th + 2 * r + p
+        S = min(w * 0.98 / cw, h * 0.98 / ch)
+        x0, y0 = (w - cw * S) / 2, (h - ch * S) / 2
+        cv = self.cv
+        cv.create_rectangle(x0, y0, x0 + cw * S, y0 + ch * S, fill=kolor, outline=obrys, width=max(2, int(r * S * 0.3)))
+        if wnetrze:
+            cv.create_rectangle(x0 + r * S * 0.5, y0 + r * S * 0.5, x0 + (cw - r * 0.5) * S, y0 + (ch - r * 0.5) * S,
+                                fill=wnetrze, outline="")
+        ff = T.rodzina_tk(cv, "Arial", "Liberation Sans", "DejaVu Sans")
+        duzy, maly = -max(7, int(p * S * 0.46)), -max(6, int(p * S * 0.22))
+        x = x0 + (r + tw * 0.03) * S
+        yb = y0 + (r + p * 0.62) * S
+        for txt, ang in ((f"peron {self.peron or '–'}", "platform"), (f"tor {self.tor or '–'}", "track")):
+            cv.create_text(x, yb, text=txt, anchor="sw", fill=napisy, font=(ff, duzy))
+            cv.create_text(x + 2, yb - 1, text=ang, anchor="nw", fill=napisy, font=(ff, maly, "italic"))
+            x += max(tkfont.Font(font=(ff, duzy)).measure(txt), tkfont.Font(font=(ff, maly, "italic")).measure(ang)) \
+                + tw * 0.07 * S
+        return S, x0 + r * S, y0 + (r + p) * S, p * S
 
     def pociagi(self):
         if self.tryb == "lista":
@@ -113,21 +131,16 @@ class TablicaTFT(Bazowa):
         cv.configure(bg="#0e0f12")
         zeg = self.okno.u.get("tft_zegar", "prawy")
         A = 16 / 9 + (0.5 if zeg != "brak" else 0)
-        Hs = int(min(h * 0.9, w * 0.94 / A))
+        S, ex, ey, _ = self.obudowa(w, h, A * 100, 100, rama=0.05, pas=0.16, kolor="#14233c", obrys="#0a1222")
+        Hs = int(100 * S)
         Ws = int(Hs * 16 / 9)
-        ramka = int(Hs * 0.05)
-        cal_w = int(Hs * A) + 2 * ramka
-        x0 = int((w - cal_w) / 2)
-        y0 = int((h - Hs - 2 * ramka) / 2)
-        cv.create_rectangle(x0, y0, x0 + cal_w, y0 + Hs + 2 * ramka, fill="#14233c", outline="#0a1222", width=3)
-        sx = x0 + ramka + (int(Hs * 0.5) if zeg == "lewy" else 0)
-        self.ekran = (sx, y0 + ramka, Ws, Hs)
+        sx = int(ex + (Hs * 0.5 if zeg == "lewy" else 0))
+        self.ekran = (sx, int(ey), Ws, Hs)
         self.zegar_xy = None
         if zeg != "brak":
-            cx = (x0 + ramka + Hs * 0.25) if zeg == "lewy" else (sx + Ws + Hs * 0.25)
-            self.zegar_xy = (cx, y0 + ramka + Hs * 0.32, Hs * 0.21)
-        self.i_tlo = cv.create_image(sx, y0 + ramka, anchor="nw")
-        self.podpis(x0 + ramka, y0 + Hs + 2 * ramka - ramka * 0.15, ramka * 0.6)
+            cx = (ex + Hs * 0.25) if zeg == "lewy" else (sx + Ws + Hs * 0.25)
+            self.zegar_xy = (cx, ey + Hs * 0.32, Hs * 0.21)
+        self.i_tlo = cv.create_image(sx, int(ey), anchor="nw")
         self.paski = []                          # przewijane pasy: [(item, maska, x, y, w, h, kolor)]
         self._sek = None
         self.odswiez()
@@ -267,14 +280,9 @@ class TablicaLEDKraw(Bazowa):
         cv.delete("all")
         cv.configure(bg="#0e0f12")
         self.M = T.Matryca(1, 1, 2, "led", rozmiar=(self.W, self.H))
-        ramka = 10
-        self.S = S = max(0.5, min(12.0, w / (self.W + 2 * ramka), h / (self.H + 2 * ramka)))
-        x0 = int((w - (self.W + 2 * ramka) * S) / 2)
-        y0 = int((h - (self.H + 2 * ramka) * S) / 2)
-        cv.create_rectangle(x0, y0, x0 + (self.W + 2 * ramka) * S, y0 + (self.H + 2 * ramka) * S,
-                            fill="#22252b", outline="#111", width=3)
-        self.item = cv.create_image(int(x0 + ramka * S), int(y0 + ramka * S), anchor="nw")
-        self.podpis(x0 + ramka * S, y0 + (self.H + 2 * ramka) * S - 1, ramka * S * 0.85)
+        S, ex, ey, _ = self.obudowa(w, h, self.W, self.H, rama=10 / 256, pas=0.16, kolor="#22252b", obrys="#111")
+        self.S = max(0.5, min(12.0, S))
+        self.item = cv.create_image(int(ex), int(ey), anchor="nw")
         self.foto = None
         self._p = None
         self.odswiez()
@@ -362,13 +370,10 @@ class TablicaLCDKraw(Bazowa):
         n = max(3, min(8, int(self.u.get("panele_peron", 4))))
         self.M = T.Matryca(n, 4, 2, "lcd")
         self.przerwa = 8
-        ramka = 8
-        W, H = self.M.W + 2 * ramka, 2 * T.MODUL_H + self.przerwa + 2 * ramka
-        self.S = S = max(0.5, min(12.0, w / W, h / H))
-        x0, y0 = int((w - W * S) / 2), int((h - H * S) / 2)
-        cv.create_rectangle(x0, y0, x0 + W * S, y0 + H * S, fill="#3a3d44", outline="#1c1d21", width=3)
-        self.item = cv.create_image(int(x0 + ramka * S), int(y0 + ramka * S), anchor="nw")
-        self.podpis(x0 + ramka * S, y0 + H * S - 1, ramka * S * 0.9, kolor="#b8bcc6")
+        th = 2 * T.MODUL_H + self.przerwa
+        S, ex, ey, _ = self.obudowa(w, h, self.M.W, th, rama=8 / th, pas=0.17, kolor="#3a3d44", obrys="#1c1d21")
+        self.S = max(0.5, min(12.0, S))
+        self.item = cv.create_image(int(ex), int(ey), anchor="nw")
         self.foto = None
         self.krok, self.t_kroku = 0, time.monotonic()
         self.odswiez()
@@ -451,14 +456,13 @@ class TablicaKlapkiKraw(Bazowa):
         cv = self.cv
         cv.delete("all")
         cv.configure(bg="#0e0f12")
-        s = self.s = min(w / self.VW, h / self.VH)
-        ox, oy = (w - self.VW * s) / 2, (h - self.VH * s) / 2
+        s, ox, oy, _ = self.obudowa(w, h, self.VW, self.VH, rama=0, pas=0.15, kolor="#101010", obrys="#2a2a2a")
+        self.s = s
         X = lambda v: ox + v * s
         Y = lambda v: oy + v * s
-        cv.create_rectangle(X(0), Y(0), X(self.VW), Y(self.VH), fill="#101010", outline="#2a2a2a", width=4)
+        cv.create_rectangle(X(0), Y(0), X(self.VW), Y(self.VH), fill="#101010", outline="#2a2a2a", width=2)
         cv.create_rectangle(X(14), Y(14), X(self.VW - 14), Y(self.VH - 14), fill="#161616", outline="#262626")
         ff = T.rodzina_tk(cv, "Arial", "Liberation Sans", "DejaVu Sans")
-        self.podpis(X(18), Y(self.VH - 1), 12 * s, kolor="#777777")
         ob = self.ob = T.Obrazy({})
         ob.jasne = True
         self.klapki = []
@@ -488,7 +492,7 @@ class TablicaKlapkiKraw(Bazowa):
         pp = self.pociagi()
         r = pp[0] if pp else None
         kat = KATEGORIE_SLOWNIE.get((r.get("kat") or "").upper(), (r.get("kat") or "").upper()) if r else ""
-        przez = "|".join(x.upper() for x in (r.get("przez") or [])[:2]) if r else ""
+        przez = T.przez_jedna(r, self.okno).upper() if r else ""
         uw = ""
         if r and r.get("koncowa"):
             uw = "KOŃCZY BIEG"
@@ -550,4 +554,199 @@ class TablicaKlapkiKraw(Bazowa):
         return max(5, int((self.t_kl + fr - time.monotonic()) * 1000))
 
 
-KLASY = {"tft": TablicaTFT, "led": TablicaLEDKraw, "lcd": TablicaLCDKraw, "klapki": TablicaKlapkiKraw}
+# ======================================================================== LCD jednowierszowy (1W)
+
+class TablicaLCD1W(Bazowa):
+    """Jednowierszowy wyświetlacz krawędziowy LCD (Kraków Lotnisko, Wieliczka): niebieska obudowa,
+    zegar analogowy po lewej, ekran 448×64: duża godzina i stacja docelowa (przewijana, gdy długa),
+    pod nią dwie linijki „przez/via”, numer pociągu w odwróconym polu i pasek z informacją
+    (opóźnienie, kończy bieg) – też przewijany. Po prawej osobne pole z symbolem linii albo opóźnieniem."""
+    LW, LH = 448, 64
+    TLO_LCD, TXT_LCD = (34, 60, 228), (246, 248, 255)
+    PRAWE = 104                                   # szerokość prawego pola
+
+    def zbuduj(self, w, h):
+        cv = self.cv
+        cv.delete("all")
+        cv.configure(bg="#0e0f12")
+        self.M = T.Matryca(1, 1, 2, "lcd", rozmiar=(self.LW, self.LH))
+        zeg = self.LH + 8
+        S, ex, ey, _ = self.obudowa(w, h, zeg + self.LW, self.LH, rama=0.12, pas=0.42, kolor="#2462b8",
+                                    obrys="#123a78", wnetrze="#15171b")
+        self.S = max(0.5, min(12.0, S))
+        r = self.LH * S * 0.44
+        cv.create_rectangle(ex, ey, ex + self.LH * S, ey + self.LH * S, fill="#202329", outline="#3a3e46")
+        self.zegar_xy = (ex + self.LH * S / 2, ey + self.LH * S / 2, r)
+        self.item = cv.create_image(int(ex + zeg * S), int(ey), anchor="nw")
+        self.foto = None
+        self._sek = None
+        self.krok, self.t_kroku = 0, time.monotonic()
+        self.odswiez()
+
+    def _t(self, txt, x, y, w, h, kzl, kolor=(255, 255, 255), przes=None, wyr="left"):
+        k = T.KZL[kzl]
+        baza = (h - k["asc"] - k["desc"]) // 2 + k["asc"]
+        self.M.tekst(txt, x, y, w, h, T.kzl(kzl), kolor, przes=przes, baza=baza, wyr=wyr, odstep=30, rozstaw=1,
+                     ostre=True)
+
+    def rysuj(self):
+        M, kr = self.M, self.krok
+        M.prostokat(0, 0, M.W, M.H, (0, 0, 0))
+        L = M.W - self.PRAWE - 4
+        pp = self.pociagi()
+        if pp:
+            r = pp[0]
+            self._t(r.get("godz"), 1, 0, 92, 31, 26)
+            self._t(r.get("cel"), 96, 0, L - 96, 31, 26, przes=kr)
+            nr = numer(r)
+            M.prostokat(0, 33, 92, 12, (255, 255, 255))
+            self._t(nr, 2, 33, 88, 12, 8, kolor=(0, 0, 0), przes=kr if T.kzl(8).getlength(nr) > 88 else None)
+            if r.get("koncowa"):
+                self._t("Pociąg kończy bieg / This train terminates here", 96, 33, L - 96, 12, 8, przes=kr)
+            else:
+                przez = ", ".join(r.get("przez") or [])
+                fnt = T.kzl(8)
+                linie = zawin("przez/via: " + przez, fnt, L - 100, 2) if przez else []
+                for n, l in enumerate(linie):
+                    self._t(l, 96, 33 + n * 10, L - 96, 11, 8,
+                            przes=kr if n == 1 and fnt.getlength(l) > L - 100 else None)
+            info = []
+            op = int(r.get("opozn") or 0)
+            if op:
+                info.append(f"{r.get('kat') or ''} Opóźniony/delayed {op} min".strip())
+            info += list(r.get("uwagi") or [])
+            if info:
+                M.prostokat(96, 53, L - 96, 11, (255, 255, 255))
+                self._t("   ".join(info), 98, 53, L - 100, 11, 8, kolor=(0, 0, 0), przes=kr)
+            elif r.get("nazwa"):
+                self._t(r["nazwa"], 2, 49, 90, 12, 8)
+            # prawe pole: opóźnienie albo symbol linii / kategorii
+            xp = M.W - self.PRAWE
+            prawe = f"+{op}'" if op else (r.get("kat") or "")
+            self._t(prawe, xp + 2, 0, self.PRAWE - 4, 31, 26, wyr="center")
+            self._t(przewoznik_pelny(r.get("przew")), xp + 2, 36, self.PRAWE - 4, 12, 8, wyr="center",
+                    przes=kr if T.kzl(8).getlength(przewoznik_pelny(r.get("przew"))) > self.PRAWE - 4 else None)
+        a = np.asarray(M.fb.convert("L")) > 115
+        out = np.empty(a.shape + (3,), np.uint8)
+        out[:] = self.TLO_LCD
+        out[a] = self.TXT_LCD
+        xp = M.W - self.PRAWE - 2
+        out[:, xp:xp + 2] = (8, 12, 40)               # osobne pole po prawej
+        M.fb = Image.fromarray(out)
+
+    def odswiez(self):
+        if not hasattr(self, "M"):
+            return
+        self.rysuj()
+        img = self.M.obraz(self.S, 0, (21, 23, 27))
+        if self.foto is None or self.foto.width() != img.width or self.foto.height() != img.height:
+            self.foto = ImageTk.PhotoImage(img)
+            self.cv.itemconfigure(self.item, image=self.foto)
+        else:
+            self.foto.paste(img)
+
+    def tik(self):
+        sek = datetime.now().second
+        if sek != self._sek:
+            self._sek = sek
+            T.rysuj_zegar(self.cv, *self.zegar_xy, "zegar")
+        t = time.monotonic()
+        ks = max(50, int(self.u.get("krok_ms", 250))) / 1000
+        if t - self.t_kroku >= ks:
+            n = int((t - self.t_kroku) / ks)
+            self.krok += n
+            self.t_kroku += n * ks
+            self.odswiez()
+        return max(10, int((self.t_kroku + ks - t) * 1000))
+
+
+# ======================================================================== LED-Matrix (czerwone diody)
+
+class TablicaLedMatrix(Bazowa):
+    """Starszy wskaźnik krawędziowy z czerwonej matrycy diod (Kraków Główny): trzy wiersze –
+    godzina, stacja docelowa i kategoria; stacje pośrednie (przewijane); „Opóźniony … min” z nadrukiem
+    na szybie i przewidywaną godziną po prawej. Czcionka kropkowa 5×7 jak na tablicach flip-dot."""
+    KOL, WIER = 168, 38
+    CZERWONY = (255, 34, 74)
+
+    def zbuduj(self, w, h):
+        import kropki
+        self.K = kropki
+        cv = self.cv
+        cv.delete("all")
+        cv.configure(bg="#0e0f12")
+        self.R = kropki.Renderer("led", self.CZERWONY, tlo=(8, 6, 6))
+        S, ex, ey, _ = self.obudowa(w, h, self.KOL, self.WIER, rama=0.14, pas=0.4, kolor="#1a1a1a",
+                                    obrys="#050505", wnetrze="#0b0b0b")
+        self.S = S
+        self.ex, self.ey = ex, ey
+        self.item = cv.create_image(int(ex), int(ey), anchor="nw")
+        ff = T.rodzina_tk(cv, "Arial", "Liberation Sans", "DejaVu Sans")
+        f = (ff, -max(6, int(S * 7)))
+        y3 = ey + 32.5 * S
+        cv.create_text(ex + 21 * S, y3, text="Opóźniony", fill="#f4f4f4", font=f + ("bold",), tags="nadruk")
+        cv.create_text(ex + 83 * S, y3, text="min", fill="#f4f4f4", font=f, tags="nadruk")
+        self.foto = None
+        self._p = None
+        self.odswiez(0)
+
+    def _stan(self, p):
+        K = self.K
+        st = np.full((self.WIER, self.KOL), K.ZGASZONA, np.int8)
+
+        def wstaw(t, x, y, w=None):
+            t = t[:, :w] if w is not None else t
+            h, ww = t.shape
+            ww = min(ww, self.KOL - x)
+            st[y:y + h, x:x + ww][t[:, :ww]] = K.ZAPALONA
+        pp = self.pociagi()
+        if pp:
+            r = pp[0]
+            wstaw(K.tekst(r.get("godz", ""), 5), 0, 0)
+            wstaw(K.tekst(T.skroc((r.get("cel") or "").upper(), 19), 19), 36, 0)
+            wstaw(K.tekst((r.get("kat") or "")[:3].upper(), 3, "right"), self.KOL - 18, 0)
+            if r.get("koncowa"):
+                dr = "POCIĄG KOŃCZY BIEG"
+            else:
+                dr = ", ".join(x.upper() for x in (r.get("przez") or []))
+            t = K.tekst(dr)
+            if t.shape[1] > self.KOL:
+                okres = t.shape[1] + 30
+                t = np.hstack([t, np.zeros((K.WYS, 30), bool)])
+                t = np.roll(np.hstack([t, t]), -(int(p) % okres), axis=1)[:, :self.KOL]
+            wstaw(t, 0, 13, self.KOL)
+            op = int(r.get("opozn") or 0)
+            if op:
+                wstaw(K.tekst(str(min(999, op)), 3, "right"), 50, 27)
+                g = r.get("godz") or ""
+                try:
+                    hh, mm = (int(x) for x in g.split(":"))
+                    m = hh * 60 + mm + op
+                    wstaw(K.tekst(f"{m // 60 % 24:02d}:{m % 60:02d}", 5), self.KOL - 30, 27)
+                except ValueError:
+                    pass
+        return st
+
+    def odswiez(self, p=None):
+        if not hasattr(self, "R"):
+            return
+        p = self._p if p is None else p
+        img = self.R.obraz(self._stan(p or 0), self.S, dokladnie=True)
+        if self.foto is None or self.foto.width() != img.width or self.foto.height() != img.height:
+            self.foto = ImageTk.PhotoImage(img)
+            self.cv.itemconfigure(self.item, image=self.foto)
+        else:
+            self.foto.paste(img)
+        self.cv.tag_raise("nadruk")
+
+    def tik(self):
+        v = max(5, int(self.u.get("v", 20)))         # kolumn diod na sekundę
+        p = int((time.monotonic() - self.t0) * v)
+        if p != self._p:
+            self._p = p
+            self.odswiez(p)
+        return 1000 // v
+
+
+KLASY = {"tft": TablicaTFT, "led": TablicaLEDKraw, "lcd": TablicaLCDKraw, "lcd1w": TablicaLCD1W,
+         "ledmatrix": TablicaLedMatrix, "klapki": TablicaKlapkiKraw}

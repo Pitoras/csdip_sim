@@ -1,6 +1,8 @@
 """Szachownica tablic: jedno okno podzielone na siatkę pól, w każdym polu dowolna tablica
 (odjazdy, przyjazdy, peronowa) w dowolnym stylu i z własną konfiguracją. Pole może zajmować kilka
-kolumn / wierszy. W trybie edycji kliknięcie pola otwiera okienko wyboru tablicy.
+kolumn / wierszy. W trybie edycji kliknięcie pola otwiera okienko wyboru tablicy, a przeciągnięcie myszą
+przenosi tablicę na inne pole (zajęte pole tej samej wielkości – zamiana miejscami). Oprócz tablic pole
+może zawierać zegar: klapkowy w stylu Pragotronu albo analogowy.
 
 Układy zapisują się w dane/szachownica.json – osobno dla każdej stacji (plus układ domyślny).
 Po zmianie stacji w oknie „Na żywo” szachownica sama wczytuje układ tej stacji.
@@ -15,8 +17,16 @@ import engine as E
 import tablice_okno as T
 
 PLIK = "szachownica.json"
-RODZAJE = [("odjazdy", "Odjazdy"), ("przyjazdy", "Przyjazdy"), ("peron", "Peronowa (krawędziowa)")]
-STYLE = [("klapki", "Klapkowa"), ("led", "LED"), ("lcd", "LCD"), ("tft", "TFT (tylko peronowa)")]
+RODZAJE = [("odjazdy", "Odjazdy"), ("przyjazdy", "Przyjazdy"), ("peron", "Peronowa (krawędziowa)"),
+           ("zegar", "Zegar")]
+STYLE_ZEGARA = [("klapki", "Klapkowy (Pragotron)"), ("analog", "Analogowy (tarcza)")]
+
+
+def style_rodzaju(typ):
+    """[(klucz, opis)] stylów dostępnych dla rodzaju pola."""
+    if typ == "zegar":
+        return STYLE_ZEGARA
+    return [(k, dict(T.STYLE)[k]) for k in T.style_typu(typ)]
 
 
 DOMYSLNY = "(domyślny)"
@@ -54,11 +64,15 @@ class Komorka:
                 self.u[k] = cfg[k]
         self.typ = cfg.get("typ", "odjazdy")
         self.styl = cfg.get("styl", "klapki")
-        if self.styl == "tft" and self.typ != "peron":
-            self.styl = "led"
+        if self.typ == "zegar":
+            self.styl = self.styl if self.styl in dict(STYLE_ZEGARA) else "klapki"
+        else:
+            self.styl = T.styl_dla(self.typ, self.styl)
         self.u["typ"], self.u["styl"] = self.typ, self.styl
         self.cv = tk.Canvas(okno.kontener, highlightthickness=0, bg="#0a0a0a")
-        self.cv.bind("<Button-1>", lambda e: okno.klik(cfg["r"], cfg["c"]))
+        self.cv.bind("<ButtonPress-1>", lambda e: okno.chwyc(cfg, e))
+        self.cv.bind("<B1-Motion>", lambda e: okno.ciagnij(e))
+        self.cv.bind("<ButtonRelease-1>", lambda e: okno.upusc(cfg, e))
         self.cv.bind("<Double-Button-1>", lambda e: okno.pelny_ekran())
         self.tab = None
         self.dane_s = None
@@ -73,16 +87,23 @@ class Komorka:
         if w < 20 or h < 20:
             return
         st = self.styl
+        if self.typ == "zegar":
+            self.tab = ZegarPola(self, self.cv, st, self.u["klapki"])
+            self.tab.zbuduj(w, h)
+            return
         if self.typ == "peron":
             import peronowe
             self.tab = peronowe.KLASY[st](self, self.cv, self.u.setdefault(st, {}), self.u.get("peron", ""),
                                           self.u.get("tor", ""), self.u.get("peron_tryb", "najblizszy"))
         else:
-            self.tab = T.KLASY[st](self, self.cv, self.typ, self.u[st])
+            self.tab = T.KLASY[st](self, self.cv, self.typ,
+                                   self.u.setdefault(st if st != "tft" else "led", dict(T.DOMYSLNE.get(st, {}))))
         self.tab.dane = self.pobierz() or {"wiersze": [], "perony": [], "pociagi": []}
         self.tab.zbuduj(w, h)
 
     def pobierz(self):
+        if self.typ == "zegar":
+            return None
         try:
             if self.typ == "peron":
                 d = self.app.dane_peronow()
@@ -99,12 +120,77 @@ class Komorka:
     def tik(self):
         if not self.tab:
             return 200
-        if time.monotonic() - self.t >= 5:
+        if self.typ != "zegar" and time.monotonic() - self.t >= 5:
             stare = self.dane_s
             d = self.pobierz()
             if d is not None and self.dane_s != stare:
                 self.tab.ustaw_dane(d)
         return self.tab.tik()
+
+
+class ZegarPola:
+    """Zegar w polu szachownicy: klapkowy (Pragotron – klapka godzin i minut) albo analogowy (tarcza)."""
+
+    def __init__(self, okno, cv, styl, u):
+        self.okno, self.cv, self.styl, self.u = okno, cv, styl, u
+        self.dane = {}
+        self._sek = None
+        self.kl = []
+        self.t_kl = None
+
+    def zbuduj(self, w, h):
+        cv = self.cv
+        cv.delete("all")
+        cv.configure(bg="#0a0a0a")
+        if self.styl == "analog":
+            r = min(w, h) * 0.45
+            cv.create_oval(w / 2 - r * 1.06, h / 2 - r * 1.06, w / 2 + r * 1.06, h / 2 + r * 1.06, fill="#2a2d33",
+                           outline="#15171b", width=max(2, int(r * 0.03)))
+            self.xy = (w / 2, h / 2, r)
+            self._sek = None
+            return
+        # Pragotron: dwie klapki w proporcjach 100×88 + ramka, wpasowane w pole
+        cw, ch = 2 * 100 + 46, 88 + 20
+        s = min(w * 0.92 / cw, h * 0.8 / ch)
+        x = (w - cw * s) / 2 + 12 * s
+        y = (h - ch * s) / 2 + 10 * s
+        self.ob = T.Obrazy({})
+        self.kl = T.zegar_pragotron(cv, self.ob, x, y, 100 * s, 88 * s, s)
+
+    def ustaw_dane(self, d):
+        pass
+
+    def tik(self):
+        from datetime import datetime
+        if self.styl == "analog":
+            s = datetime.now().second
+            if s != self._sek:
+                self._sek = s
+                T.rysuj_zegar(self.cv, *self.xy, "zegar")
+            return 200
+        t = datetime.now()
+        self.kl[0].ustaw(f"{t.hour:02d}")
+        self.kl[1].ustaw(f"{t.minute:02d}")
+        if all(k.gotowa() for k in self.kl):
+            self.t_kl = None
+            return 250
+        teraz = time.monotonic()
+        fr = 1 / (max(1, int(self.u.get("szybkosc", 9))) * 4)
+        if self.t_kl is None or teraz - self.t_kl > 0.25:
+            self.t_kl, n = teraz, 1
+        else:
+            n = min(4, int((teraz - self.t_kl) / fr))
+            self.t_kl += n * fr
+        for _ in range(n):
+            start = sum(1 for k in self.kl if k.klatka())
+            if start and self.u.get("dzwiek", 1):
+                dz = self.okno.daj_dzwiek()
+                if dz:
+                    dz.glosnosc = self.u.get("glosnosc", 60) / 100
+                    dz.klik(start)
+        for k in self.kl:
+            k.narysuj()
+        return max(5, int((self.t_kl + fr - time.monotonic()) * 1000))
 
 
 class OknoSzachownicy(tk.Toplevel):
@@ -321,6 +407,59 @@ class OknoSzachownicy(tk.Toplevel):
             if self.winfo_exists():
                 self._petla = self.after(max(5, int(opozn)), self.petla)
 
+    # --- przenoszenie tablic (przeciąganie myszą w trybie edycji)
+    def _komorka_pod(self, e):
+        kx, ky = e.x_root - self.kontener.winfo_rootx(), e.y_root - self.kontener.winfo_rooty()
+        W, K = self.uklad["wiersze"], self.uklad["kolumny"]
+        kw, kh = max(1, self.kontener.winfo_width()), max(1, self.kontener.winfo_height())
+        return max(0, min(W - 1, int(ky * W / kh))), max(0, min(K - 1, int(kx * K / kw)))
+
+    def chwyc(self, cfg, e):
+        self._chwyt = (cfg, self._komorka_pod(e), False) if self.v_edycja.get() else None
+
+    def ciagnij(self, e):
+        if getattr(self, "_chwyt", None):
+            cfg, start, _ = self._chwyt
+            if self._komorka_pod(e) != start:
+                self._chwyt = (cfg, start, True)
+                self.configure(cursor="fleur")
+
+    def upusc(self, cfg, e):
+        ch, self._chwyt = getattr(self, "_chwyt", None), None
+        self.configure(cursor="")
+        if not ch:
+            return
+        _, start, ruch = ch
+        cel = self._komorka_pod(e)
+        if not ruch or cel == start:
+            self.klik(cfg["r"], cfg["c"])
+            return
+        # przesunięcie o tyle pól, o ile przesunięto mysz (pole rozciągnięte zachowuje rozmiar)
+        self.przenies(cfg, cfg["r"] + cel[0] - start[0], cfg["c"] + cel[1] - start[1])
+
+    def przenies(self, cfg, r, c):
+        """Przenosi pole na (r, c). Zajęte miejsce: zamiana z polem tej samej wielkości, inaczej odmowa."""
+        W, K = self.uklad["wiersze"], self.uklad["kolumny"]
+        rs, cs = cfg.get("rs", 1), cfg.get("cs", 1)
+        r, c = max(0, min(W - rs, r)), max(0, min(K - cs, c))
+        if (r, c) == (cfg["r"], cfg["c"]):
+            return False
+        nowe = {(y, x) for y in range(r, r + rs) for x in range(c, c + cs)}
+        inne = [p for p in self.uklad["pola"] if p is not cfg and any(
+            (y, x) in nowe for y in range(p["r"], p["r"] + p.get("rs", 1))
+            for x in range(p["c"], p["c"] + p.get("cs", 1)))]
+        if inne:
+            q = inne[0]
+            if len(inne) == 1 and (q["r"], q["c"], q.get("rs", 1), q.get("cs", 1)) == (r, c, rs, cs):
+                q["r"], q["c"] = cfg["r"], cfg["c"]          # zamiana miejscami
+            else:
+                self.bell()
+                return False
+        cfg["r"], cfg["c"] = r, c
+        self.zapisz()
+        self.przebuduj()
+        return True
+
     def klik(self, r, c):
         if not self.v_edycja.get():
             return
@@ -363,13 +502,14 @@ class DialogPola(tk.Toplevel):
         g = ttk.Frame(self, padding=10)
         g.pack(fill="both", expand=True)
         self.v_typ = tk.StringVar(value=dict(RODZAJE).get(self.cfg.get("typ"), "Odjazdy"))
-        self.v_styl = tk.StringVar(value=dict(STYLE).get(self.cfg.get("styl"), "Klapkowa"))
+        st0 = dict(style_rodzaju(self.cfg.get("typ", "odjazdy")))
+        self.v_styl = tk.StringVar(value=st0.get(self.cfg.get("styl"), next(iter(st0.values()))))
         ttk.Label(g, text="Tablica").grid(row=0, column=0, sticky="e", padx=4, pady=3)
         cb = ttk.Combobox(g, textvariable=self.v_typ, values=[t for _, t in RODZAJE], state="readonly", width=24)
         cb.grid(row=0, column=1, sticky="w")
         cb.bind("<<ComboboxSelected>>", lambda e: self.pola())
         ttk.Label(g, text="Styl").grid(row=1, column=0, sticky="e", padx=4, pady=3)
-        cb = ttk.Combobox(g, textvariable=self.v_styl, values=[t for _, t in STYLE], state="readonly", width=24)
+        self.cb_styl = cb = ttk.Combobox(g, textvariable=self.v_styl, state="readonly", width=24)
         cb.grid(row=1, column=1, sticky="w")
         cb.bind("<<ComboboxSelected>>", lambda e: self.pola())
         W, K = okno.uklad["wiersze"], okno.uklad["kolumny"]
@@ -385,6 +525,14 @@ class DialogPola(tk.Toplevel):
         self.ramka.grid(row=3, column=0, columnspan=2, sticky="we", pady=(8, 4))
         przy = ttk.Frame(g)
         przy.grid(row=4, column=0, columnspan=2, sticky="e", pady=(6, 0))
+        if not nowe:
+            prz = ttk.Frame(g)
+            prz.grid(row=5, column=0, columnspan=2, sticky="w", pady=(6, 0))
+            ttk.Label(prz, text="Przenieś tablicę:").pack(side="left", padx=(0, 4))
+            for txt, dr, dc in (("←", 0, -1), ("↑", -1, 0), ("↓", 1, 0), ("→", 0, 1)):
+                ttk.Button(prz, text=txt, width=3, command=lambda dr=dr, dc=dc: self.przesun(dr, dc)) \
+                    .pack(side="left", padx=1)
+            ttk.Label(prz, text="  (albo przeciągnij myszą)", foreground="#666").pack(side="left")
         ttk.Button(przy, text="OK", command=self.ok).pack(side="right", padx=3)
         ttk.Button(przy, text="Anuluj", command=self.destroy).pack(side="right", padx=3)
         if not nowe:
@@ -397,15 +545,42 @@ class DialogPola(tk.Toplevel):
         return {t: k for k, t in RODZAJE}[self.v_typ.get()]
 
     def _styl(self):
-        st = {t: k for k, t in STYLE}[self.v_styl.get()]
-        return "led" if st == "tft" and self._typ() != "peron" else st
+        st = style_rodzaju(self._typ())
+        return {t: k for k, t in st}.get(self.v_styl.get(), st[0][0])
+
+    def przesun(self, dr, dc):
+        """Strzałki w okienku: przesuwa pole o jedno w danym kierunku (zapisuje zmiany z okienka)."""
+        self._zbierz()
+        oryg = next((p for p in self.okno.uklad["pola"]
+                     if p["r"] == self.cfg["r"] and p["c"] == self.cfg["c"]), None)
+        if oryg is None:
+            return
+        if self.okno.przenies(oryg, oryg["r"] + dr, oryg["c"] + dc):
+            self.cfg["r"], self.cfg["c"] = oryg["r"], oryg["c"]
+            self.title(f"Pole {self.cfg['r'] + 1}×{self.cfg['c'] + 1}")
+            self.lift()
 
     def pola(self):
         self._zbierz()
         for w in self.ramka.winfo_children():
             w.destroy()
         self.wart = {}
-        typ, st = self._typ(), self._styl()
+        typ = self._typ()
+        opisy = [t for _, t in style_rodzaju(typ)]
+        self.cb_styl["values"] = opisy
+        if self.v_styl.get() not in opisy:
+            stary = {t: k for k, t in T.STYLE + STYLE_ZEGARA}.get(self.v_styl.get(), "klapki")
+            nowy = T.styl_dla(typ, stary) if typ != "zegar" else ("analog" if stary == "analog" else "klapki")
+            self.v_styl.set(dict(style_rodzaju(typ)).get(nowy, opisy[0]))
+        st = self._styl()
+        if typ == "zegar":
+            v = tk.IntVar(value=int(self.cfg["ust"].get("klapki", {}).get("dzwiek", 1)))
+            if st == "klapki":
+                ttk.Checkbutton(self.ramka, text="dźwięk klapek", variable=v).grid(row=0, column=0, sticky="w")
+                self.wart["ust:dzwiek"] = v
+            else:
+                ttk.Label(self.ramka, text="(brak ustawień)").grid(row=0, column=0)
+            return
         ust = copy.deepcopy(T.DOMYSLNE.get(st, {}))
         ust.update(self.cfg["ust"].get(st, {}))
         r = 0
@@ -456,7 +631,8 @@ class DialogPola(tk.Toplevel):
             wiersz(opis, tk.Spinbox(self.ramka, from_=mn, to=mx, increment=kr, textvariable=v, width=6))
             self.wart["ust:" + k] = v
         if st == "klapki":
-            for k, opis in (("dzwiek", "dźwięk"),) + ((("auto", "autodopasowanie"),) if typ != "peron" else ()):
+            for k, opis in (("dzwiek", "dźwięk"),) + ((("auto", "autodopasowanie"), ("zegar", "zegar"))
+                                                      if typ != "peron" else ()):
                 v = tk.IntVar(value=int(ust.get(k, 1)))
                 wiersz("", ttk.Checkbutton(self.ramka, text=opis, variable=v))
                 self.wart["ust:" + k] = v
@@ -473,12 +649,12 @@ class DialogPola(tk.Toplevel):
             except tk.TclError:
                 continue
             if k.startswith("ust:"):
-                self.cfg["ust"].setdefault(st, {})[k[4:]] = int(x)
+                self.cfg["ust"].setdefault("klapki" if typ == "zegar" else st, {})[k[4:]] = int(x)
             elif k == "peron_tryb":
                 self.cfg[k] = "lista" if x == "kilka najbliższych" else "najblizszy"
             else:
                 self.cfg[k] = x
-        self.cfg["typ"], self.cfg["styl"] = typ, {t: k for k, t in STYLE}[self.v_styl.get()]
+        self.cfg["typ"], self.cfg["styl"] = typ, st
 
     def ok(self):
         self._zbierz()

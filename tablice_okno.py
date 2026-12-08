@@ -31,9 +31,12 @@ PLIK_USTAWIEN = "tablice_okno.json"
 DOMYSLNE = {
     "styl": "led", "typ": "odjazdy", "uklad": "poziomo", "peron": "", "tor": "",
     "peron_tryb": "najblizszy", "tft_zegar": "prawy", "tft": {},
-    "klapki": {"wiersze": 12, "cel": 20, "auto": 1, "szybkosc": 9, "dzwiek": 1, "glosnosc": 60},
+    "klapki": {"wiersze": 12, "cel": 20, "auto": 1, "szybkosc": 9, "dzwiek": 1, "glosnosc": 60, "zegar": 1},
     "led": {"wiersze": 9, "na_modul": 3, "panele": 8, "v": 32},
     "lcd": {"wiersze": 9, "na_modul": 3, "panele": 8, "krok_ms": 250, "panele_peron": 4},
+    "flipdot": {"wiersze": 0, "cel": 16, "v": 160},
+    "lcd1w": {"krok_ms": 250},
+    "ledmatrix": {"v": 20},
 }
 # pola regulowane w pasku okna: klucz, opis, min, max, krok
 POLA = {
@@ -45,6 +48,10 @@ POLA = {
     "lcd": [("wiersze", "wiersze (0 = auto)", 0, 30, 1), ("na_modul", "na moduł", 2, 4, 1), ("panele", "moduły", 4, 16, 1),
             ("krok_ms", "ms/px", 50, 2000, 50)],
     "tft": [],
+    "flipdot": [("wiersze", "wiersze (0 = auto)", 0, 30, 1), ("cel", "do stacji (znaki)", 10, 30, 1),
+                ("v", "kolumny/s", 20, 600, 20)],
+    "lcd1w": [("krok_ms", "ms/px", 50, 2000, 50)],
+    "ledmatrix": [("v", "przewijanie kol/s", 5, 60, 5)],
 }
 
 # Ipi-6 §9: odjazdy żółte (RAL 1018), przyjazdy białe (RAL 9010)
@@ -271,7 +278,7 @@ class Matryca:
             spod = posw.crop(pas).resize((bw, bh), Image.BILINEAR) if led else pod_stale
             blok = Image.composite(gora, spod, maska)
             d = ImageDraw.Draw(blok)
-            for p in range(1, self.panele):                 # styki modułów 96×64
+            for p in range(1, self.panele if getattr(self, "szwy", True) else 1):   # styki modułów 96×64
                 x = p * MODUL_W * S - sz // 2
                 d.rectangle((x, 0, x + sz - 1, bh), fill=(4, 4, 8))
             out.paste(blok, (0, b * (HB + przerwa) * S))
@@ -337,6 +344,7 @@ class TablicaMatrycowa:
 
     def odswiez_obraz(self):
         self.rysuj()
+        self.M.szwy = getattr(self, "szwy", True)
         self.pokaz(self.M.obraz(self.S, self.przerwa, (2, 2, 4)))
 
     def zegar(self):
@@ -359,14 +367,24 @@ class TablicaMatrycowa:
 # ------------------------------------------------------------------------ LED
 
 class TablicaLED(TablicaMatrycowa):
-    """Tablica LED RGB (styl CSDIP / Portal Pasażera): biały tekst na niebieskim, opóźnienie na czerwonym."""
+    """Tablica LED RGB (styl CSDIP / Portal Pasażera): odjazdy – biały tekst na niebieskim, przyjazdy – na
+    zielonym, opóźnienie na czerwonym. Jednolita matryca: bez widocznych styków modułów i przerw między rzędami,
+    wiersze naprzemiennie jaśniejsze i ciemniejsze."""
     styl = "led"
     gora = 44
+    przerwa = 0
+    szwy = False
     NIEBIESKI, CZERWONY, BIALY = (22, 40, 215), (225, 20, 30), (255, 255, 255)
     ROZOWY = (255, 215, 235)
+    TLA = {"odjazdy": ((22, 40, 215), (16, 30, 168)), "przyjazdy": ((14, 122, 52), (9, 92, 38))}
+    OBUDOWA = {"odjazdy": "#101b4d", "przyjazdy": "#1d2226"}
 
     def __init__(self, *a):
         super().__init__(*a)
+        self.tlo = self.OBUDOWA.get(self.typ, self.tlo)
+        self.TLO = self.TLA.get(self.typ, self.TLA["odjazdy"])
+        if self.typ == "przyjazdy":
+            self.ROZOWY = (225, 255, 225)
         M = self.M
         f = self.f = M.wys_wiersza / 21
         r = lambda v: round(v * f)
@@ -417,13 +435,14 @@ class TablicaLED(TablicaMatrycowa):
     def rysuj(self):
         M, K, f = self.M, self.K, self.f
         p = self._p or 0
-        M.prostokat(0, 0, M.W, M.H, self.NIEBIESKI)
+        M.prostokat(0, 0, M.W, M.H, self.TLO[0])
         w = self.dane.get("wiersze") or []
         for i in range(M.wiersze):
-            if i >= len(w):
-                break
-            r = w[i]
             y, h = M.wiersz(i)
+            M.prostokat(0, y, M.W, h, self.TLO[i % 2])
+            if i >= len(w):
+                continue
+            r = w[i]
             odw = r.get("odwolany")
             M.tekst(r.get("godz"), K["czas"][0], y, K["czas"][1], h, self.fb(14), self.BIALY)
             if odw or r.get("opozn", 0) > 0:
@@ -805,6 +824,24 @@ def tabliczka(r, logo=None):
     return prz.get(p) or (((k + " " + p).strip() or "?"), "#303030", "#f2e7b0", False, None, None)
 
 
+def przez_jedna(r, okno=None):
+    """Najważniejsza stacja pośrednia (Ipi-9 §3.19.6: wg wzorców „stacji ważnych”, środkowa z nich),
+    a gdy żadna nie pasuje – środkowa stacja trasy."""
+    przez = list(r.get("przez") or [])
+    if not przez:
+        return ""
+    try:
+        import live
+        cfg = okno.app.z.cfg
+        wzorce = [w.strip() for w in str(cfg.get("wazne_stacje", "")).split(",") if w.strip()]
+        wyb = live.wybierz_przez(przez, 1, wzorce)
+        if wyb:
+            return wyb[0]
+    except Exception:
+        pass
+    return przez[len(przez) // 2]
+
+
 def skroc(t, n):
     t = t.replace("„", "").replace("”", "").replace('"', "")
     if len(t) > n:
@@ -845,8 +882,11 @@ class Obrazy:
         d = ImageDraw.Draw(im)
         # szczelina między połówkami – przy małych klapkach 1 px, żeby nie zjadała poprzeczki „G”
         d.rectangle((0, h // 2 - (1 if h >= 50 else 0), w, h // 2), fill=(5, 5, 5))
-        d.rectangle((1, h // 2 - 3, 3, h // 2 + 2), fill=(58, 58, 58))
-        d.rectangle((w - 4, h // 2 - 3, w - 2, h // 2 + 2), fill=(58, 58, 58))
+        # zawiasy: tylko na dużych klapkach i małe – na małych nachodziły na litery
+        if w >= 40 and h >= 50:
+            zw, zh = max(1, round(w * 0.025)), max(2, round(h * 0.035))
+            d.rectangle((0, h // 2 - zh, zw - 1, h // 2 + zh - 1), fill=(48, 48, 48))
+            d.rectangle((w - zw, h // 2 - zh, w - 1, h // 2 + zh - 1), fill=(48, 48, 48))
 
     @staticmethod
     def napis(im, txt, kolor, px, nazwy, kursywa=False, obrys=None, szer=None, yc=None):
@@ -867,6 +907,32 @@ class Obrazy:
             ob = warstwa.filter(ImageFilter.MaxFilter(3))
             im.paste(_hex(obrys), (x, 0), ob)
         im.paste(kolor if isinstance(kolor, tuple) else _hex(kolor), (x, 0), warstwa)
+
+    @classmethod
+    def napis_zawiniety(cls, im, txt, kolor, nazwy):
+        """Napis na klapce „przez”: w jednej linijce, a gdy się nie mieści – zawinięty na dwie
+        (górna i dolna połówka klapki), z podziałem na słowa możliwie po równo."""
+        w, h = im.size
+        maks = w * 0.92
+        if "|" in txt:
+            linie = txt.split("|", 1)
+        else:
+            f1 = czcionka(h * 0.46, nazwy)
+            slowa = txt.replace("-", "- ").split()
+            if f1.getlength(txt) <= maks or len(slowa) < 2:
+                cls.napis(im, txt, kolor, h * 0.46, nazwy, szer=maks)
+                return
+            f2 = czcionka(h * 0.36, nazwy)
+            naj = None
+            for i in range(1, len(slowa)):
+                a = " ".join(slowa[:i]).replace("- ", "-")
+                b = " ".join(slowa[i:]).replace("- ", "-")
+                m = max(f2.getlength(a), f2.getlength(b))
+                if naj is None or m < naj[0]:
+                    naj = (m, a, b)
+            linie = [naj[1], naj[2]]
+        cls.napis(im, linie[0], kolor, h * 0.36, nazwy, yc=h * 0.25, szer=maks)
+        cls.napis(im, linie[1], kolor, h * 0.36, nazwy, yc=h * 0.75, szer=maks)
 
     @staticmethod
     def logo(im, plik, ramka):
@@ -909,13 +975,8 @@ class Obrazy:
             elif rodzaj == "jkat" and wart:
                 kol = czarny if wart in ("OSOBOWY", "SKM") else (236, 112, 28)
                 self.napis(im, wart, kol, h * 0.52, WASKA, szer=w * 0.92)
-            elif rodzaj == "jprzez" and "|" in wart:
-                a, b = wart.split("|", 1)
-                self.napis(im, a, czarny, h * 0.3, WASKA, yc=h * 0.27, szer=w * 0.92)
-                self.napis(im, b, czarny, h * 0.3, WASKA, yc=h * 0.73, szer=w * 0.92)
             elif rodzaj == "jprzez" and wart:
-                self.napis(im, wart, (200, 30, 30) if "OPÓŹ" in wart else czarny, h * 0.36, WASKA,
-                           szer=w * 0.92)
+                self.napis_zawiniety(im, wart, (200, 30, 30) if "OPÓŹ" in wart else czarny, WASKA)
             d = ImageDraw.Draw(im)
             d.rectangle((0, h // 2, w, h // 2), fill=(150, 150, 140))
             self.pelne[k] = im
@@ -935,15 +996,9 @@ class Obrazy:
             ImageDraw.Draw(im).rectangle(ramka, fill=_hex(tlo))
             if not (logo and self.logo(im, logo, ramka)):
                 self.napis(im, txt, kol, h * (0.36 if len(txt) > 6 else 0.56), WASKA_B, kurs, obrys, szer=w * 0.86)
-        elif rodzaj == "przez" and "|" in wart:
-            # dwie stacje: pierwsza na górnej połówce klapki, druga na dolnej
-            a, b = wart.split("|", 1)
-            self.napis(im, a, KOLOR_PRZEZ, h * 0.36, WASKA, yc=h * 0.25)
-            self.napis(im, b, KOLOR_PRZEZ, h * 0.36, WASKA, yc=h * 0.75)
         elif rodzaj == "przez" and wart:
             czerw = wart == "ODWOŁANY" or wart.startswith("OPÓŹNIENIE")
-            self.napis(im, wart, (255, 90, 74) if czerw else KOLOR_PRZEZ, h * (0.36 if len(wart) > 12 else 0.5),
-                       WASKA, szer=w * 0.92)
+            self.napis_zawiniety(im, wart, (255, 90, 74) if czerw else KOLOR_PRZEZ, WASKA)
         self.linia(im)
         if len(self.pelne) > 4000:
             self.pelne.clear()
@@ -1034,6 +1089,25 @@ class Klapka:
             cv.coords(self.i_k, self.x, self.y + hh)
         cv.itemconfigure(self.i_k, image=f, state="normal")
         cv.tag_raise(self.i_k)
+
+
+def zegar_pragotron(cv, ob, x, y, zw, zh, s):
+    """Zegar klapkowy w stylu Pragotronu: klapka godzin 00–23 i minut 00–59 w czarnej ramce.
+    (x, y) – lewy górny róg klapki godzin, zw×zh – wymiary jednej klapki w pikselach ekranu."""
+    m = zw / 100
+    cv.create_rectangle(x - 12 * m, y - 10 * m, x + 2 * zw + 34 * m, y + zh + 10 * m, fill="#0b0b0b",
+                        outline="#3a3a3a", width=max(1, 3 * s))
+    kl = [Klapka(cv, ob, x, y, zw, zh, ZEGAR_H, "zegar"),
+          Klapka(cv, ob, x + zw + 22 * m, y, zw, zh, ZEGAR_M, "zegar")]
+    for kx in (zh * 0.33, zh * 0.62):         # dwukropek
+        cv.create_oval(x + zw + 7 * m, y + kx, x + zw + 15 * m, y + kx + 8 * m, fill="#e8e8e0", outline="")
+    t = datetime.now()
+    kl[0].ustaw(f"{t.hour:02d}")
+    kl[1].ustaw(f"{t.minute:02d}")
+    for k in kl:
+        k.idx, k._stan = k.cel, None
+        k.narysuj()
+    return kl
 
 
 class Pierscien:
@@ -1151,13 +1225,10 @@ class TablicaKlapkowa:
         self.aktywne = []
         self.t_kl = None
         # zegar klapkowy w stylu Pragotronu (lewy górny róg): klapka godzin 00–23 i minut 00–59
-        zx, zy, zw, zh = 64, 48, 100, 88
-        cv.create_rectangle(X(zx - 12), Y(zy - 10), X(zx + 2 * zw + 34), Y(zy + zh + 10), fill="#0b0b0b",
-                            outline="#3a3a3a", width=max(1, 3 * s))
-        self.zegar = [Klapka(cv, self.ob, X(zx), Y(zy), zw * s, zh * s, ZEGAR_H, "zegar"),
-                      Klapka(cv, self.ob, X(zx + zw + 22), Y(zy), zw * s, zh * s, ZEGAR_M, "zegar")]
-        for kx in (zh * 0.33, zh * 0.62):         # dwukropek
-            cv.create_oval(X(zx + zw + 7), Y(zy + kx), X(zx + zw + 15), Y(zy + kx + 8), fill="#e8e8e0", outline="")
+        self.zegar = []
+        if self.u.get("zegar", 1):
+            zx, zy, zw, zh = 64, 48, 100, 88
+            self.zegar = zegar_pragotron(cv, self.ob, X(zx), Y(zy), zw * s, zh * s, s)
         self._zegar_cel()
         for k in self.zegar:
             k.idx = k.cel
@@ -1203,13 +1274,12 @@ class TablicaKlapkowa:
         self.tabl[k] = t
         return k
 
-    @staticmethod
-    def _przez(r):
-        """Pierwsza i – jeśli jest – druga ważna stacja; na klapce dwie linijki („A|B”)."""
+    def _przez(self, r):
+        """Jedna stacja: najważniejsza (wg „stacji ważnych” z ustawień), a bez ważnych – środkowa trasy.
+        Długa nazwa zawija się na drugą linijkę klapki."""
         if r.get("odwolany"):
             return "ODWOŁANY"
-        pw = (r.get("przez_wazne") or r.get("przez") or [])[:2]
-        return "|".join(x.upper() for x in pw)
+        return przez_jedna(r, self.okno).upper()
 
     def _ustaw_wiersz(self, wr, r):
         godz = (r.get("godz") or "").replace(":", "") if r else ""
@@ -1271,9 +1341,10 @@ class TablicaKlapkowa:
                 self.aktywne.append(wr)
 
     def _zegar_cel(self):
-        t = datetime.now()
-        self.zegar[0].ustaw(f"{t.hour:02d}")
-        self.zegar[1].ustaw(f"{t.minute:02d}")
+        if self.zegar:
+            t = datetime.now()
+            self.zegar[0].ustaw(f"{t.hour:02d}")
+            self.zegar[1].ustaw(f"{t.minute:02d}")
 
     def tik(self):
         t = time.monotonic()
@@ -1314,9 +1385,34 @@ class TablicaKlapkowa:
 
 # ======================================================================== okno
 
-STYLE = [("klapki", "Klapkowa"), ("led", "LED"), ("lcd", "LCD"), ("tft", "TFT")]
+STYLE = [("klapki", "Klapkowa"), ("led", "LED"), ("lcd", "LCD"), ("tft", "TFT"), ("flipdot", "FlipDot"),
+         ("lcd1w", "LCD 1W"), ("ledmatrix", "Led-Matrix")]
+# style dostępne dla rodzaju tablicy (FlipDot – tylko duże tablice, LCD 1W i Led-Matrix – tylko peronowe)
+STYLE_TYPU = {"peron": ["klapki", "led", "lcd", "lcd1w", "ledmatrix", "tft"],
+              "inne": ["klapki", "led", "lcd", "flipdot"]}
+ZAMIENNIKI = {"flipdot": "klapki", "lcd1w": "lcd", "ledmatrix": "led", "tft": "led"}
 TYPY = [("odjazdy", "Odjazdy"), ("przyjazdy", "Przyjazdy"), ("dzielona", "Odj.+Przyj."), ("peron", "Peronowa")]
-KLASY = {"klapki": TablicaKlapkowa, "led": TablicaLED, "lcd": TablicaLCD, "tft": TablicaLED}
+
+
+def style_typu(typ):
+    return STYLE_TYPU["peron" if typ == "peron" else "inne"]
+
+
+def styl_dla(typ, styl):
+    """Styl dopasowany do rodzaju tablicy (np. FlipDot przy peronowej → klapkowa)."""
+    dost = style_typu(typ)
+    if styl in dost:
+        return styl
+    z = ZAMIENNIKI.get(styl)
+    return z if z in dost else dost[0]
+
+
+def _flipdot(*a):
+    import flipdot
+    return flipdot.TablicaFlipDot(*a)
+
+
+KLASY = {"klapki": TablicaKlapkowa, "led": TablicaLED, "lcd": TablicaLCD, "tft": TablicaLED, "flipdot": _flipdot}
 
 
 def wczytaj_ustawienia():
@@ -1345,6 +1441,7 @@ class OknoTablicy(tk.Toplevel):
             self.u["typ"] = typ
         if styl:
             self.u["styl"] = styl
+        self.u["styl"] = styl_dla(self.u["typ"], self.u["styl"])
         self.geometry("1280x720")
         self.configure(bg="#0a0a0a")
         self.minsize(480, 300)
@@ -1363,9 +1460,9 @@ class OknoTablicy(tk.Toplevel):
         self.v_peron = tk.StringVar(value=self.u.get("peron", ""))
         self.v_tor = tk.StringVar(value=self.u.get("tor", "wszystkie"))
         tk.Label(self.pasek, text=" │ ", bg="#222", fg="#666").pack(side="left")
-        for wart, txt in STYLE:
-            tk.Radiobutton(self.pasek, text=txt, value=wart, variable=self.v_styl, command=self.zmiana,
-                           **opcje).pack(side="left")
+        self.ramka_styl = tk.Frame(self.pasek, bg="#222")
+        self.ramka_styl.pack(side="left")
+        self._opcje_radio = opcje
         tk.Label(self.pasek, text=" │ ", bg="#222", fg="#666").pack(side="left")
         self.ramka_pol = tk.Frame(self.pasek, bg="#222")
         self.ramka_pol.pack(side="left")
@@ -1394,9 +1491,17 @@ class OknoTablicy(tk.Toplevel):
                 "peron": f"peron {self.u.get('peron', '')}, tor {self.u.get('tor', '')}"}.get(typ, typ)
         self.title(f"Tablica – {opis} ({st})")
 
+    def style_paska(self):
+        for w in self.ramka_styl.winfo_children():
+            w.destroy()
+        for wart in style_typu(self.u["typ"]):
+            tk.Radiobutton(self.ramka_styl, text=dict(STYLE)[wart], value=wart, variable=self.v_styl,
+                           command=self.zmiana, **self._opcje_radio).pack(side="left")
+
     def pola_typu(self):
         for w in self.ramka_typu.winfo_children():
             w.destroy()
+        self.style_paska()
         typ = self.u["typ"]
         if typ == "dzielona":
             tk.Label(self.ramka_typu, text="  układ:", bg="#222", fg="white").pack(side="left")
@@ -1455,7 +1560,8 @@ class OknoTablicy(tk.Toplevel):
             w.destroy()
         st = self.u["styl"]
         self.v_pola = {}
-        pola = POLA[st]
+        self.u.setdefault(st, dict(DOMYSLNE.get(st, {})))
+        pola = POLA.get(st, [])
         if self.u["typ"] == "peron":          # wyświetlacz krawędziowy: bez wierszy i modułów tablicy głównej
             pola = [p for p in pola if p[0] not in ("wiersze", "na_modul", "panele", "cel")]
             if st == "lcd":
@@ -1470,6 +1576,7 @@ class OknoTablicy(tk.Toplevel):
             sb.pack(side="left")
             self.v_pola[k] = (v, mn, mx)
         self.v_auto = None
+        self.v_zegar_kl = None
         if st == "klapki" and self.u["typ"] == "peron":
             self.v_dzwiek = tk.IntVar(value=int(self.u["klapki"].get("dzwiek", 1)))
             tk.Checkbutton(self.ramka_pol, text="dźwięk", variable=self.v_dzwiek, command=self.zmiana,
@@ -1484,6 +1591,10 @@ class OknoTablicy(tk.Toplevel):
             tk.Checkbutton(self.ramka_pol, text="dźwięk", variable=self.v_dzwiek, command=self.zmiana,
                            bg="#222", fg="white", selectcolor="#444", activebackground="#333",
                            activeforeground="white").pack(side="left", padx=(8, 0))
+            self.v_zegar_kl = tk.IntVar(value=int(self.u["klapki"].get("zegar", 1)))
+            tk.Checkbutton(self.ramka_pol, text="zegar", variable=self.v_zegar_kl, command=self.zmiana,
+                           bg="#222", fg="white", selectcolor="#444", activebackground="#333",
+                           activeforeground="white").pack(side="left", padx=(8, 0))
 
     def zmiana(self):
         st_stary = self.u["styl"]
@@ -1496,6 +1607,8 @@ class OknoTablicy(tk.Toplevel):
             if st_stary == "klapki" and hasattr(self, "v_dzwiek"):
                 try:
                     self.u["klapki"]["dzwiek"] = int(self.v_dzwiek.get())
+                    if getattr(self, "v_zegar_kl", None) is not None and self.u["typ"] != "peron":
+                        self.u["klapki"]["zegar"] = int(self.v_zegar_kl.get())
                 except tk.TclError:
                     pass
             if st_stary == "klapki" and self.v_auto is not None:
@@ -1508,7 +1621,9 @@ class OknoTablicy(tk.Toplevel):
                         self.u["klapki"]["auto"] = 0
                         self.v_auto.set(0)
         typ_stary = self.u["typ"]
-        self.u["typ"], self.u["styl"] = self.v_typ.get(), self.v_styl.get()
+        self.u["typ"] = self.v_typ.get()
+        self.u["styl"] = styl_dla(self.u["typ"], self.v_styl.get())
+        self.v_styl.set(self.u["styl"])
         self.u["uklad"], self.u["peron"], self.u["tor"] = self.v_uklad.get(), self.v_peron.get(), self.v_tor.get()
         if hasattr(self, "v_ptryb"):
             self.u["peron_tryb"] = "lista" if self.v_ptryb.get() == "kilka najbliższych" else "najblizszy"
@@ -1624,7 +1739,7 @@ class OknoTablicy(tk.Toplevel):
                 tab = peronowe.KLASY[st](self, cv, self.u.setdefault(st, {}), self.u.get("peron", ""),
                                          self.u.get("tor", ""), self.u.get("peron_tryb", "najblizszy"))
             else:
-                tab = KLASY[st](self, cv, zr, self.u[st if st != "tft" else "led"])
+                tab = KLASY[st](self, cv, zr, self.u.setdefault(st if st != "tft" else "led", dict(DOMYSLNE.get(st, {}))))
             panel = {"cv": cv, "tablica": tab, "zrodlo": zr, "dane_s": None, "t": 0}
             tab.dane = self.pobierz(panel) or {"wiersze": [], "perony": [], "pociagi": []}
             tab.zbuduj(w, h)

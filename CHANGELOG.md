@@ -10,6 +10,20 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
   (raz dziennie, zapisywany w `dane/rozklad`), więc nazwy pociągów, symbole linii, kategorie, przewoźnicy
   oraz tory i perony trafiają na listę bez wybierania konkretnej stacji. W pytaniu przed startem widać,
   z jakich rozkładów wzięto pociągi.
+- Tablica odjazdów i przyjazdów **FlipDot**: obrotowe kropki, własna czcionka kropkowa 5×7 z polskimi znakami,
+  fala zmiany treści od lewej do prawej (najwyżej 4 wiersze naraz), kropkowy zegar, odjazdy żółtozielone,
+  przyjazdy białe.
+- Tablice peronowe **LCD 1W** (jednowierszowa, z zegarem analogowym) i **Led-Matrix** (czerwone diody).
+- Na obudowie każdej tablicy peronowej numer peronu i toru („peron 1 / platform”, „tor 11 / track”).
+- Szachownica: pole **zegar** (klapkowy Pragotron albo analogowy) i przenoszenie tablic – przeciąganiem
+  myszą albo strzałkami w okienku pola.
+- Tablica klapkowa: opcja wyłączenia zegara.
+
+### Zmiany
+- Tablica LED: przyjazdy na zielonym tle (odjazdy na niebieskim), bez widocznych styków modułów i przerw
+  między rzędami, wiersze naprzemiennie jaśniejsze i ciemniejsze.
+- Klapki „przez”: jedna stacja (najważniejsza albo środkowa trasy), długa nazwa zawinięta na drugą linijkę.
+- Klapki: zawiasy tylko na dużych klapkach i znacznie mniejsze – nie nachodzą już na litery.
 
 ### Poprawki
 - Własne nagrania i próbka klapki w dowolnym formacie WAV: oprócz PCM 8/16/24/32 bit także 32- i 64-bitowy

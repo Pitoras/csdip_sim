@@ -1,0 +1,238 @@
+"""Czcionka kropkowa 5×7 (z polskimi znakami) i renderer matryc kropkowych: FlipDot i LED.
+
+Czcionka odtworzona ze zdjęć tablic flip-dot (Gdańsk, Kraków Główny) i peronowych LED: wielkie litery
+7 kropek wysokości, małe litery z wydłużeniami górnymi i dolnymi, znak 5 kropek szerokości + 1 odstępu.
+Komórka znaku ma 11 wierszy: 0–1 – akcenty nad wielkimi literami, 2–8 – wielkie litery i cyfry
+(linia bazowa w wierszu 8), 9–10 – ogonki (Ą, Ę, ą, ę) i wydłużenia dolne (g, j, p, q, y).
+"""
+import math
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+WYS = 11            # wysokość komórki znaku
+SZER = 5            # szerokość znaku
+KROK = SZER + 1     # znak + odstęp
+
+# wielkie litery, cyfry, znaki – 7 wierszy (wiersze 2–8 komórki)
+_DUZE = {
+    "A": ".XXX. X...X X...X X...X XXXXX X...X X...X",
+    "B": "XXXX. X...X X...X XXXX. X...X X...X XXXX.",
+    "C": ".XXX. X...X X.... X.... X.... X...X .XXX.",
+    "D": "XXX.. X..X. X...X X...X X...X X..X. XXX..",
+    "E": "XXXXX X.... X.... XXXX. X.... X.... XXXXX",
+    "F": "XXXXX X.... X.... XXXX. X.... X.... X....",
+    "G": ".XXX. X...X X.... X.XXX X...X X...X .XXXX",
+    "H": "X...X X...X X...X XXXXX X...X X...X X...X",
+    "I": ".XXX. ..X.. ..X.. ..X.. ..X.. ..X.. .XXX.",
+    "J": "..XXX ...X. ...X. ...X. ...X. X..X. .XX..",
+    "K": "X...X X..X. X.X.. XX... X.X.. X..X. X...X",
+    "L": "X.... X.... X.... X.... X.... X.... XXXXX",
+    "Ł": ".X... .X... .X.X. .XX.. XX... .X... .XXXX",
+    "M": "X...X XX.XX X.X.X X.X.X X...X X...X X...X",
+    "N": "X...X X...X XX..X X.X.X X..XX X...X X...X",
+    "O": ".XXX. X...X X...X X...X X...X X...X .XXX.",
+    "P": "XXXX. X...X X...X XXXX. X.... X.... X....",
+    "Q": ".XXX. X...X X...X X...X X.X.X X..X. .XX.X",
+    "R": "XXXX. X...X X...X XXXX. X.X.. X..X. X...X",
+    "S": ".XXXX X.... X.... .XXX. ....X ....X XXXX.",
+    "T": "XXXXX ..X.. ..X.. ..X.. ..X.. ..X.. ..X..",
+    "U": "X...X X...X X...X X...X X...X X...X .XXX.",
+    "V": "X...X X...X X...X X...X X...X .X.X. ..X..",
+    "W": "X...X X...X X...X X.X.X X.X.X X.X.X .X.X.",
+    "X": "X...X X...X .X.X. ..X.. .X.X. X...X X...X",
+    "Y": "X...X X...X .X.X. ..X.. ..X.. ..X.. ..X..",
+    "Z": "XXXXX ....X ...X. ..X.. .X... X.... XXXXX",
+    "0": ".XXX. X...X X..XX X.X.X XX..X X...X .XXX.",
+    "1": "..X.. .XX.. ..X.. ..X.. ..X.. ..X.. .XXX.",
+    "2": ".XXX. X...X ....X ...X. ..X.. .X... XXXXX",
+    "3": "XXXXX ...X. ..X.. ...X. ....X X...X .XXX.",
+    "4": "...X. ..XX. .X.X. X..X. XXXXX ...X. ...X.",
+    "5": "XXXXX X.... XXXX. ....X ....X X...X .XXX.",
+    "6": "..XX. .X... X.... XXXX. X...X X...X .XXX.",
+    "7": "XXXXX ....X ...X. ..X.. .X... .X... .X...",
+    "8": ".XXX. X...X X...X .XXX. X...X X...X .XXX.",
+    "9": ".XXX. X...X X...X .XXXX ....X ...X. .XX..",
+    " ": "..... ..... ..... ..... ..... ..... .....",
+    ".": "..... ..... ..... ..... ..... .XX.. .XX..",
+    ",": "..... ..... ..... ..... .XX.. ..X.. .X...",
+    "-": "..... ..... ..... .XXX. ..... ..... .....",
+    "/": "..... ....X ...X. ..X.. .X... X.... .....",
+    ":": "..... .XX.. .XX.. ..... .XX.. .XX.. .....",
+    "(": "...X. ..X.. .X... .X... .X... ..X.. ...X.",
+    ")": ".X... ..X.. ...X. ...X. ...X. ..X.. .X...",
+    "'": "..X.. ..X.. .X... ..... ..... ..... .....",
+    "*": "..... ..X.. X.X.X .XXX. X.X.X ..X.. .....",
+    "+": "..... ..X.. ..X.. XXXXX ..X.. ..X.. .....",
+    "~": "..... ..... .X... X.X.X ...X. ..... .....",
+    "?": ".XXX. X...X ....X ...X. ..X.. ..... ..X..",
+    "!": "..X.. ..X.. ..X.. ..X.. ..X.. ..... ..X..",
+    "×": "..... X...X .X.X. ..X.. .X.X. X...X .....",
+    "&": ".XX.. X..X. X.X.. .X... X.X.X X..X. .XX.X",
+    "°": ".XX.. X..X. .XX.. ..... ..... ..... .....",
+}
+# małe litery – 9 wierszy (wiersze 2–10 komórki): 0–1 wydłużenia górne, 2–6 x-wysokość, 7–8 dolne
+_MALE = {
+    "a": "..... ..... .XXX. ....X .XXXX X...X .XXXX ..... .....",
+    "b": "X.... X.... X.XX. XX..X X...X X...X XXXX. ..... .....",
+    "c": "..... ..... .XXX. X.... X.... X...X .XXX. ..... .....",
+    "d": "....X ....X .XX.X X..XX X...X X...X .XXXX ..... .....",
+    "e": "..... ..... .XXX. X...X XXXXX X.... .XXX. ..... .....",
+    "f": "..XX. .X..X .X... XXX.. .X... .X... .X... ..... .....",
+    "g": "..... ..... .XXXX X...X X...X .XXXX ....X ....X .XXX.",
+    "h": "X.... X.... X.XX. XX..X X...X X...X X...X ..... .....",
+    "i": "..X.. ..... .XX.. ..X.. ..X.. ..X.. .XXX. ..... .....",
+    "j": "...X. ..... ..XX. ...X. ...X. ...X. ...X. X..X. .XX..",
+    "k": "X.... X.... X..X. X.X.. XX... X.X.. X..X. ..... .....",
+    "l": ".XX.. ..X.. ..X.. ..X.. ..X.. ..X.. .XXX. ..... .....",
+    "ł": ".XX.. ..X.. ..X.X ..XX. .XX.. ..X.. .XXX. ..... .....",
+    "m": "..... ..... XX.X. X.X.X X.X.X X...X X...X ..... .....",
+    "n": "..... ..... X.XX. XX..X X...X X...X X...X ..... .....",
+    "o": "..... ..... .XXX. X...X X...X X...X .XXX. ..... .....",
+    "p": "..... ..... XXXX. X...X X...X XXXX. X.... X.... X....",
+    "q": "..... ..... .XX.X X..XX X...X .XXXX ....X ....X ....X",
+    "r": "..... ..... X.XX. XX..X X.... X.... X.... ..... .....",
+    "s": "..... ..... .XXX. X.... .XXX. ....X XXXX. ..... .....",
+    "t": ".X... .X... XXX.. .X... .X... .X..X ..XX. ..... .....",
+    "u": "..... ..... X...X X...X X...X X..XX .XX.X ..... .....",
+    "v": "..... ..... X...X X...X X...X .X.X. ..X.. ..... .....",
+    "w": "..... ..... X...X X...X X.X.X X.X.X .X.X. ..... .....",
+    "x": "..... ..... X...X .X.X. ..X.. .X.X. X...X ..... .....",
+    "y": "..... ..... X...X X...X X...X .XXXX ....X ...X. .XX..",
+    "z": "..... ..... XXXXX ...X. ..X.. .X... XXXXX ..... .....",
+}
+# znaki diakrytyczne: (podstawa, [(wiersz komórki, wzór)])
+_OSTRY_DUZY = [(0, "...X."), (1, "..X..")]
+_OSTRY_MALY = [(2, "...X."), (3, "..X..")]
+_DIAKRYTYKI = {
+    "Ą": ("A", [(9, "...X."), (10, "....X")]), "Ę": ("E", [(9, "...X."), (10, "....X")]),
+    "Ć": ("C", _OSTRY_DUZY), "Ń": ("N", _OSTRY_DUZY), "Ó": ("O", _OSTRY_DUZY), "Ś": ("S", _OSTRY_DUZY),
+    "Ź": ("Z", _OSTRY_DUZY), "Ż": ("Z", [(0, "..X..")]),
+    "Ä": ("A", [(0, ".X.X.")]), "Ö": ("O", [(0, ".X.X.")]), "Ü": ("U", [(0, ".X.X.")]),
+    "ą": ("a", [(9, "...X."), (10, "....X")]), "ę": ("e", [(9, "..X.."), (10, "...X.")]),
+    "ć": ("c", _OSTRY_MALY), "ń": ("n", _OSTRY_MALY), "ó": ("o", _OSTRY_MALY), "ś": ("s", _OSTRY_MALY),
+    "ź": ("z", _OSTRY_MALY), "ż": ("z", [(2, "..X..")]),
+    "ä": ("a", [(2, ".X.X.")]), "ö": ("o", [(2, ".X.X.")]), "ü": ("u", [(2, ".X.X.")]),
+}
+ZAMIANY = {"„": '"', "”": '"', "“": '"', "–": "-", "—": "-", "ß": "ss", "…": "..."}
+_ZNAKI = {}
+
+
+def _wiersze(wzor):
+    return [[c == "X" for c in w] for w in wzor.split()]
+
+
+def glif(c):
+    """Bitmapa znaku (WYS × SZER, bool)."""
+    g = _ZNAKI.get(c)
+    if g is not None:
+        return g
+    a = np.zeros((WYS, SZER), bool)
+    if c in _DUZE:
+        a[2:9] = _wiersze(_DUZE[c])
+    elif c in _MALE:
+        a[2:11] = _wiersze(_MALE[c])
+    elif c in _DIAKRYTYKI:
+        baza, dodatki = _DIAKRYTYKI[c]
+        a = glif(baza).copy()
+        for w, wz in dodatki:
+            a[w] |= np.array([x == "X" for x in wz])
+    elif c == '"':
+        a[2:4] = _wiersze(".X.X. .X.X.")
+    elif c.upper() != c and c.upper() in _DUZE:
+        a = glif(c.upper())
+    else:
+        a[2:9] = _wiersze(_DUZE["?"])
+    _ZNAKI[c] = a
+    return a
+
+
+def normalizuj(txt):
+    txt = str(txt or "")
+    for a, b in ZAMIANY.items():
+        txt = txt.replace(a, b)
+    return txt
+
+
+def tekst(txt, znakow=None, wyr="left"):
+    """Tekst jako tablica kropek (WYS × znakow·KROK). znakow=None – szerokość dopasowana do tekstu."""
+    txt = normalizuj(txt)
+    if znakow is not None:
+        txt = txt[:znakow]
+        pad = znakow - len(txt)
+        txt = (" " * pad + txt) if wyr == "right" else (" " * (pad // 2) + txt + " " * (pad - pad // 2)) \
+            if wyr == "center" else txt + " " * pad
+    out = np.zeros((WYS, max(1, len(txt) * KROK)), bool)
+    for i, c in enumerate(txt):
+        out[:, i * KROK:i * KROK + SZER] = glif(c)
+    return out
+
+
+# ======================================================================== renderer
+
+TLO, ZGASZONA, ZAPALONA, OBROT = 0, 1, 2, 3          # stany kropek w siatce
+
+
+class Renderer:
+    """Siatka stanów (TLO – obudowa między modułami, ZGASZONA, ZAPALONA, OBROT – kropka w trakcie
+    obrotu, widziana z boku) → obraz. Kafelki kropek liczone raz dla danej wielkości."""
+
+    def __init__(self, styl, kolor, tlo=(10, 10, 10), zgaszona=None):
+        self.styl, self.kolor, self.tlo = styl, tuple(kolor), tuple(tlo)
+        if zgaszona is None:
+            zgaszona = (34, 34, 30) if styl == "flip" else tuple(int(v * 0.16) + 6 for v in kolor)
+        self.zgaszona = tuple(zgaszona)
+        self._kafle = {}
+
+    def kafle(self, S):
+        k = self._kafle.get(S)
+        if k is not None:
+            return k
+        n = 4                                         # nadpróbkowanie do wygładzenia krawędzi
+        D = S * n
+        yy, xx = np.mgrid[0:D, 0:D]
+        c = D / 2 - 0.5
+        r = D * (0.46 if self.styl == "flip" else 0.40)
+        kolo = ((xx - c) ** 2 + (yy - c) ** 2 <= r * r).astype(np.float32)
+        bok = ((((xx - c) / (r * 0.22)) ** 2 + ((yy - c) / r) ** 2) <= 1).astype(np.float32)
+
+        def zmniejsz(m):
+            return m.reshape(S, n, S, n).mean(axis=(1, 3))[..., None]
+        kolo, bok = zmniejsz(kolo), zmniejsz(bok)
+        tlo = np.array(self.tlo, np.float32)
+        siatka = np.array(self.tlo, np.float32) * 1.6 + 6          # tło matrycy (płytka modułu)
+        kafle = np.zeros((4, S, S, 3), np.float32)
+        kafle[TLO] = tlo
+        zg, za = np.array(self.zgaszona, np.float32), np.array(self.kolor, np.float32)
+        if self.styl == "flip":
+            # jasna strona z delikatnym cieniowaniem, ciemna strona matowa
+            cien = 1 - 0.18 * np.clip((np.mgrid[0:S, 0:S][0] / max(1, S - 1))[..., None], 0, 1)
+            kafle[ZGASZONA] = siatka * (1 - kolo) + zg * kolo
+            kafle[ZAPALONA] = siatka * (1 - kolo) + za * cien * kolo
+            kafle[OBROT] = siatka * (1 - bok) + (za * 0.45 + zg * 0.55) * bok
+        else:
+            kafle[ZGASZONA] = siatka * (1 - kolo) + zg * kolo
+            kafle[ZAPALONA] = siatka * (1 - kolo) + za * kolo
+            kafle[OBROT] = kafle[ZAPALONA]
+        k = np.clip(kafle, 0, 255).astype(np.uint8)
+        self._kafle[S] = k
+        return k
+
+    def obraz(self, stan, S, dokladnie=False):
+        """stan: tablica int (wiersze × kolumny) → PIL.Image wielkości kolumny·S × wiersze·S.
+        Skala ułamkowa: bez `dokladnie` – zaokrąglona w dół (szybko), z `dokladnie` – przeskalowana."""
+        if dokladnie and abs(S - round(S)) > 1e-3 and S > 2:
+            im = self.obraz(stan, math.ceil(S))
+            return im.resize((max(1, round(stan.shape[1] * S)), max(1, round(stan.shape[0] * S))), Image.BOX)
+        S = max(2, int(S))
+        k = self.kafle(S)
+        R, C = stan.shape
+        im = k[stan].transpose(0, 2, 1, 3, 4).reshape(R * S, C * S, 3)
+        out = Image.fromarray(im)
+        if self.styl == "led":                        # poświata świecących diod
+            jasne = Image.fromarray(np.where((stan == ZAPALONA)[:, :, None], np.array(self.kolor, np.uint8),
+                                             np.uint8(0)).astype(np.uint8)).resize((C * S, R * S), Image.NEAREST)
+            posw = jasne.filter(ImageFilter.GaussianBlur(S * 0.6)).point(lambda v: int(v * 0.35))
+            out = Image.fromarray(np.clip(np.asarray(out, np.int16) + np.asarray(posw, np.int16), 0, 255)
+                                  .astype(np.uint8))
+        return out

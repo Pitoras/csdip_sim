@@ -101,8 +101,17 @@ Nie ma jeszcze wzorów wielogrupowych i z położeniem wagonów (API ich nie pod
 
 ## Tablice odjazdów i przyjazdów
 
-**W oknie programu** (menu *Tablice → Tablica w oknie*, potrzebny `pillow`): klapkowa, LED albo LCD do
-wyboru w pasku okna, tam też liczba wierszy, wierszy na moduł, liczba modułów i prędkość. F11 lub
+**W oknie programu** (menu *Tablice → Tablica w oknie*, potrzebny `pillow`): klapkowa, LED, LCD albo FlipDot do
+wyboru w pasku okna, tam też liczba wierszy, wierszy na moduł, liczba modułów i prędkość.
+
+- **Klapkowa** – „przez” to jedna stacja: najważniejsza (wg „stacji ważnych” z ustawień), a bez ważnych
+  środkowa; długa nazwa zawija się na drugą linijkę klapki. Zegar Pragotron można wyłączyć („zegar” w pasku).
+- **LED** – jednolita matryca bez widocznych styków modułów; odjazdy na niebieskim, przyjazdy na zielonym,
+  wiersze naprzemiennie jaśniejsze i ciemniejsze.
+- **FlipDot** – tablica z obrotowych kropek (wzór: Gdańsk, Kraków Główny): kolumny godzina / stacja / przez /
+  pociąg i peron, kropkowy zegar, nadruk na obudowie. Własna czcionka kropkowa 5×7 z polskimi znakami.
+  Zmiana treści idzie falą od lewej do prawej, najwyżej 4 wiersze naraz. Odjazdy żółtozielone, przyjazdy białe;
+  opóźnienie w kolumnie „przez” („OPÓŹN. 50 minut”). F11 lub
 dwuklik – pełny ekran, Esc – wyjście. Można otworzyć kilka okien (np. odjazdy i przyjazdy na dwóch
 monitorach). Ustawienia zapisują się w `dane/tablice_okno.json`.
 
@@ -116,13 +125,19 @@ pod drugą (wybór „układ”).
 - **TFT** – Ipi-6 § 10 ust. 14 (Full HD 16:9, zegar analogowy po prawej / lewej / bez),
 - **LED** – Ipi-6 § 10 ust. 13 (matryca 512×256 pikseli),
 - **LCD** – starsze wyświetlacze z modułów 96×64 (dwa rzędy modułów),
+- **LCD 1W** – jednowierszowy wyświetlacz LCD (Kraków Lotnisko, Wieliczka): zegar analogowy, godzina i stacja,
+  „przez/via”, numer pociągu, pasek z opóźnieniem, po prawej symbol pociągu albo opóźnienie,
+- **Led-Matrix** – starszy wskaźnik z czerwonych diod: godzina, stacja i kategoria, stacje pośrednie
+  (przewijane), „Opóźniony … min” z przewidywaną godziną,
 - **klapkowa** – wskaźnik peronowy Solari (stacja, kategoria, „przez”, godzina, zegar).
+Na obudowie każdej tablicy peronowej: „peron N / platform” i „tor N / track”.
 Treść wg rysunków 5 i 6 Ipi-6. „Pokaż: pociąg przy peronie” – pociąg widać, gdy wjeżdża i dopóki stoi;
 „kilka najbliższych” – trzy najbliższe odjazdy z toru (wyświetlacze kat. B i B-).
 
 **Szachownica tablic** (menu *Tablice → Szachownica tablic*): okno podzielone na siatkę (wiersze × kolumny).
-W trybie „edycja” kliknięcie pola otwiera okienko: rodzaj tablicy (odjazdy / przyjazdy / peronowa), styl,
-ile kolumn i wierszy zajmuje oraz jej ustawienia. Układy zapisują się w `dane/szachownica.json` – osobno
+W trybie „edycja” kliknięcie pola otwiera okienko: rodzaj (odjazdy / przyjazdy / peronowa / **zegar** – klapkowy
+Pragotron albo analogowy), styl, ile kolumn i wierszy zajmuje oraz ustawienia. Tablicę przenosi się
+przeciągnięciem myszą albo strzałkami w okienku (pole zajęte przez tablicę tej samej wielkości – zamiana). Układy zapisują się w `dane/szachownica.json` – osobno
 dla każdej stacji („Zapisz dla stacji”) i jeden domyślny. Z zaznaczonym „zmieniaj razem ze stacją” wybór stacji
 w oknie „Na żywo” wczytuje jej układ (stacja bez układu – domyślny).
 
