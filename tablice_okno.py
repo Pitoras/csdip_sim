@@ -30,7 +30,7 @@ PLIK_USTAWIEN = "tablice_okno.json"
 
 DOMYSLNE = {
     "styl": "led", "typ": "odjazdy", "uklad": "poziomo", "peron": "", "tor": "",
-    "peron_tryb": "najblizszy", "tft_zegar": "prawy", "tft": {},
+    "peron_tryb": "najblizszy", "tft_zegar": "prawy", "klapki_zegar": "lewy", "tft": {},
     "klapki": {"wiersze": 12, "cel": 20, "auto": 1, "szybkosc": 9, "dzwiek": 1, "glosnosc": 60, "zegar": 1},
     "led": {"wiersze": 9, "na_modul": 3, "panele": 8, "v": 32},
     "lcd": {"wiersze": 9, "na_modul": 3, "panele": 8, "krok_ms": 250, "panele_peron": 4},
@@ -1560,9 +1560,11 @@ class OknoTablicy(tk.Toplevel):
                               values=("pociąg przy peronie", "kilka najbliższych"))
             cb.pack(side="left")
             cb.bind("<<ComboboxSelected>>", lambda e: self.zmiana())
-            if self.u["styl"] == "tft":
+            if self.u["styl"] in ("tft", "klapki"):
+                klucz, dom = ("tft_zegar", "prawy") if self.u["styl"] == "tft" else ("klapki_zegar", "lewy")
                 tk.Label(self.ramka_typu, text=" zegar:", bg="#222", fg="white").pack(side="left")
-                self.v_zegar = tk.StringVar(value=self.u.get("tft_zegar", "prawy"))
+                self.v_zegar = tk.StringVar(value=self.u.get(klucz, dom))
+                self._klucz_zegara = klucz
                 cb = ttk.Combobox(self.ramka_typu, textvariable=self.v_zegar, width=6, state="readonly",
                                   values=("prawy", "lewy", "brak"))
                 cb.pack(side="left")
@@ -1672,8 +1674,8 @@ class OknoTablicy(tk.Toplevel):
         self.u["uklad"], self.u["peron"], self.u["tor"] = self.v_uklad.get(), self.v_peron.get(), self.v_tor.get()
         if hasattr(self, "v_ptryb"):
             self.u["peron_tryb"] = "lista" if self.v_ptryb.get() == "kilka najbliższych" else "najblizszy"
-        if hasattr(self, "v_zegar"):
-            self.u["tft_zegar"] = self.v_zegar.get()
+        if hasattr(self, "v_zegar") and st_stary in ("tft", "klapki") and self.u["typ"] == "peron":
+            self.u[getattr(self, "_klucz_zegara", "tft_zegar")] = self.v_zegar.get()
         if self.u["styl"] != st_stary or self.u["typ"] != typ_stary:
             self.pola()
             self.pola_typu()

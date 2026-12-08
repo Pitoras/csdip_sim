@@ -59,7 +59,7 @@ class Komorka:
         self.u = copy.deepcopy(T.DOMYSLNE)
         for st, wart in (cfg.get("ust") or {}).items():
             self.u.setdefault(st, {}).update(wart)
-        for k in ("peron", "tor", "peron_tryb", "tft_zegar"):
+        for k in ("peron", "tor", "peron_tryb", "tft_zegar", "klapki_zegar"):
             if k in cfg:
                 self.u[k] = cfg[k]
         self.typ = cfg.get("typ", "odjazdy")
@@ -616,11 +616,12 @@ class DialogPola(tk.Toplevel):
             wiersz("Pokaż", ttk.Combobox(self.ramka, textvariable=v_tr, state="readonly", width=20,
                                          values=("pociąg przy peronie", "kilka najbliższych")))
             self.wart.update(peron=v_p, tor=v_t, peron_tryb=v_tr)
-            if st == "tft":
-                v_z = tk.StringVar(value=self.cfg.get("tft_zegar", "prawy"))
+            if st in ("tft", "klapki"):
+                klucz, dom = ("tft_zegar", "prawy") if st == "tft" else ("klapki_zegar", "lewy")
+                v_z = tk.StringVar(value=self.cfg.get(klucz, dom))
                 wiersz("Zegar", ttk.Combobox(self.ramka, textvariable=v_z, state="readonly", width=8,
-                                             values=("prawy", "lewy", "brak")))
-                self.wart["tft_zegar"] = v_z
+                                             values=("lewy", "prawy", "brak")))
+                self.wart[klucz] = v_z
         pola = list(T.POLA.get(st, []))
         if typ == "peron":
             pola = [p for p in pola if p[0] not in ("wiersze", "na_modul", "panele", "cel")]

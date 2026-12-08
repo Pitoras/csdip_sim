@@ -56,6 +56,13 @@ def numer(r):
     return " ".join(x for x in (r.get("kat"), r.get("numer")) if x)
 
 
+def szer_kzl(txt, n):
+    """Szerokość tekstu czcionką KZŁ tak, jak go rysuje matryca LCD (znak po znaku + 1 px odstępu)."""
+    f = T.kzl(n)
+    txt = str(txt or "")
+    return sum(f.getlength(c) for c in txt) + max(0, len(txt) - 1)
+
+
 def zawin(txt, font, maks, linie=2):
     """Podział nazwy na najwyżej `linie` wierszy mieszczących się w szerokości `maks`."""
     slowa, wyn, akt = (txt or "").split(), [], ""
@@ -405,7 +412,7 @@ class TablicaLCDKraw(Bazowa):
             przez = ", ".join(r.get("przez") or [])
             fnt = T.kzl(8)
             linie = zawin(przez, fnt, Wp - 4, 2) if przez else []
-            if len(linie) == 2 and fnt.getlength(linie[1]) > Wp - 4:
+            if len(linie) == 2 and szer_kzl(linie[1], 8) > Wp - 4:
                 self._t(linie[0], x, y2 + 13, Wp, 12, 8)
                 self._t(linie[1], x, y2 + 25, Wp, 12, 8, przes=kr)
             else:
@@ -468,18 +475,21 @@ class TablicaKlapkiKraw(Bazowa):
         self.klapki = []
         # stacja docelowa
         self.cel = [T.Klapka(cv, ob, X(34 + j * 55.5), Y(30), 52 * s, 86 * s, T.ALF_ZNAKI, "znak") for j in range(20)]
-        # zegar
-        self.zegar_xy = (X(150), Y(278), 92 * s)
+        # zegar: po lewej (jak na wskaźnikach Solari), po prawej albo bez – pola przesuwają się / poszerzają
+        zeg = self.okno.u.get("klapki_zegar", "lewy")
+        dx = 0 if zeg == "lewy" else -256            # bez zegara po lewej pola zaczynają się od krawędzi
+        ext = 256 if zeg == "brak" else 0            # bez zegara „przez” i uwagi są szersze
+        self.zegar_xy = {"lewy": (X(150), Y(278), 92 * s), "prawy": (X(self.VW - 150), Y(278), 92 * s)}.get(zeg)
         # kategoria, PRZEZ, godzina, uwagi
         self.p_kat, self.p_przez, self.p_uw = T.Pierscien(), T.Pierscien(), T.Pierscien()
-        self.kat = T.Klapka(cv, ob, X(290), Y(150), 360 * s, 92 * s, self.p_kat.lista, "kat")
-        cv.create_text(X(735), Y(196), text="PRZEZ", fill="#f7d93a", font=(ff, -int(40 * s), "bold"))
-        self.przez = T.Klapka(cv, ob, X(820), Y(150), 330 * s, 92 * s, self.p_przez.lista, "przez")
-        cv.create_text(X(345), Y(312), text="GODZ.", fill="#f7d93a", font=(ff, -int(40 * s), "bold"))
-        self.godz = [T.Klapka(cv, ob, X(420 + j * 58 + (16 if j > 1 else 0)), Y(266), 54 * s, 92 * s, T.ALF_CYFRY,
-                              "znak") for j in range(4)]
-        cv.create_rectangle(X(533), Y(338), X(541), Y(346), fill="#f2e9c4", outline="")
-        self.uw = T.Klapka(cv, ob, X(820), Y(266), 330 * s, 92 * s, self.p_uw.lista, "przez")
+        self.kat = T.Klapka(cv, ob, X(290 + dx), Y(150), 360 * s, 92 * s, self.p_kat.lista, "kat")
+        cv.create_text(X(735 + dx), Y(196), text="PRZEZ", fill="#f7d93a", font=(ff, -int(40 * s), "bold"))
+        self.przez = T.Klapka(cv, ob, X(820 + dx), Y(150), (330 + ext) * s, 92 * s, self.p_przez.lista, "przez")
+        cv.create_text(X(345 + dx), Y(312), text="GODZ.", fill="#f7d93a", font=(ff, -int(40 * s), "bold"))
+        self.godz = [T.Klapka(cv, ob, X(420 + dx + j * 58 + (16 if j > 1 else 0)), Y(266), 54 * s, 92 * s,
+                              T.ALF_CYFRY, "znak") for j in range(4)]
+        cv.create_rectangle(X(533 + dx), Y(338), X(541 + dx), Y(346), fill="#f2e9c4", outline="")
+        self.uw = T.Klapka(cv, ob, X(820 + dx), Y(266), (330 + ext) * s, 92 * s, self.p_uw.lista, "przez")
         self.klapki = self.cel + [self.kat, self.przez] + self.godz + [self.uw]
         self._sek = None
         self.t_kl = None
@@ -529,7 +539,8 @@ class TablicaKlapkiKraw(Bazowa):
         s = datetime.now().second
         if s != self._sek:
             self._sek = s
-            T.rysuj_zegar(self.cv, *self.zegar_xy, "zegar")
+            if self.zegar_xy:
+                T.rysuj_zegar(self.cv, *self.zegar_xy, "zegar")
         t = time.monotonic()
         zn = max(1, int(self.okno.u["klapki"].get("szybkosc", 9)))
         fr = 1 / (zn * 4)
@@ -600,7 +611,7 @@ class TablicaLCD1W(Bazowa):
             self._t(r.get("cel"), 96, 0, L - 96, 31, 26, przes=kr)
             nr = numer(r)
             M.prostokat(0, 33, 92, 12, (255, 255, 255))
-            self._t(nr, 2, 33, 88, 12, 8, kolor=(0, 0, 0), przes=kr if T.kzl(8).getlength(nr) > 88 else None)
+            self._t(nr, 2, 33, 88, 12, 8, kolor=(0, 0, 0), przes=kr if szer_kzl(nr, 8) > 88 else None)
             if r.get("koncowa"):
                 self._t("Pociąg kończy bieg / This train terminates here", 96, 33, L - 96, 12, 8, przes=kr)
             else:
@@ -609,7 +620,7 @@ class TablicaLCD1W(Bazowa):
                 linie = zawin("przez/via: " + przez, fnt, L - 100, 2) if przez else []
                 for n, l in enumerate(linie):
                     self._t(l, 96, 33 + n * 10, L - 96, 11, 8,
-                            przes=kr if n == 1 and fnt.getlength(l) > L - 100 else None)
+                            przes=kr if n == 1 and szer_kzl(l, 8) > L - 100 else None)
             info = []
             op = int(r.get("opozn") or 0)
             if op:
@@ -625,7 +636,7 @@ class TablicaLCD1W(Bazowa):
             prawe = f"+{op}'" if op else (r.get("kat") or "")
             self._t(prawe, xp + 2, 0, self.PRAWE - 4, 31, 26, wyr="center")
             self._t(przewoznik_pelny(r.get("przew")), xp + 2, 36, self.PRAWE - 4, 12, 8, wyr="center",
-                    przes=kr if T.kzl(8).getlength(przewoznik_pelny(r.get("przew"))) > self.PRAWE - 4 else None)
+                    przes=kr if szer_kzl(przewoznik_pelny(r.get("przew")), 8) > self.PRAWE - 4 else None)
         a = np.asarray(M.fb.convert("L")) > 115
         out = np.empty(a.shape + (3,), np.uint8)
         out[:] = self.TLO_LCD
