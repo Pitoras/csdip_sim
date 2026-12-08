@@ -75,7 +75,7 @@ class Glosnik(threading.Thread):
 
     def run(self):
         while True:
-            opis, fn, waznosc, klucz = self.q.get()
+            opis, fn, waznosc, klucz, auto = self.q.get()
             try:
                 # 1) czy zapowiedź jest jeszcze aktualna (kolejka mogła urosnąć, stacja / stan pociągu się zmienić)
                 spr = self._sprawdz(waznosc, opis, fn)
@@ -95,21 +95,43 @@ class Glosnik(threading.Thread):
                 self.app.ui(lambda t=tekst, o=opis: self.app.dziennik(f"▶ {o}: {t}"))
                 self.app.ui(lambda o=opis: self.app.status(f"Mówię: {o}"))
                 self.app.ui(lambda k=klucz: self.app.mowi(k))
+                self.teraz_auto = auto
                 self.odtw.graj(a)
             except Exception as e:
                 traceback.print_exc()
                 msg = f"{type(e).__name__}: {e}"
                 self.app.ui(lambda m=msg: self.app.dziennik("BŁĄD syntezy/odtwarzania: " + m, blad=True))
             finally:
+                self.teraz_auto = False
                 self.app.ui(lambda: self.app.status(""))
                 self.app.ui(lambda: self.app.mowi(None))
                 self.app.ui(self.app.odswiez_fragmenty)
 
-    def dodaj(self, opis, fn, waznosc=None, klucz=None):
+    def dodaj(self, opis, fn, waznosc=None, klucz=None, auto=False):
         """waznosc() -> ("ok", None) | ("pomin", powód) | ("zmiana", (nowy_opis, nowe_fn))"""
         import live
         live.dziennik(f"KOLEJKA + {opis}")
-        self.q.put((opis, fn, waznosc, klucz))
+        self.q.put((opis, fn, waznosc, klucz, auto))
+
+    def usun_auto(self):
+        """Wyłączenie automatu: z kolejki wypadają zapowiedzi automatu (ręczne zostają), a jeśli właśnie
+        leci zapowiedź automatu – milknie. Zwraca liczbę usuniętych."""
+        zostaw, n = [], 0
+        try:
+            while True:
+                el = self.q.get_nowait()
+                if el[4]:
+                    n += 1
+                else:
+                    zostaw.append(el)
+        except queue.Empty:
+            pass
+        for el in zostaw:
+            self.q.put(el)
+        if getattr(self, "teraz_auto", False):
+            self.odtw.stop()
+            n += 1
+        return n
 
     def stop(self):
         try:

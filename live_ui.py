@@ -63,6 +63,7 @@ class OknoNaZywo(tk.Toplevel):
         self.api_v = tk.StringVar()
         ttk.Label(info, textvariable=self.api_v, foreground="#555").pack(anchor="w")
         self.auto_v = tk.BooleanVar(value=False)
+        self.automat_wl = False
         ttk.Checkbutton(info, text="AUTOMAT – zapowiadaj samodzielnie (Ipi-9 §3)", variable=self.auto_v,
                         command=self.przelacz_auto).pack(anchor="w", pady=(6, 0))
         self.odsw_v = tk.BooleanVar(value=True)
@@ -355,7 +356,7 @@ class OknoNaZywo(tk.Toplevel):
         zp = L.do_zapowiedzi(p, typ, self.z.cfg, self._wielu(p))
         nazwa = f"{opis or self.z.szablony.get(typ, {}).get('nazwa', typ)} – {p.etykieta()}"
         self.app.glosnik.dodaj(nazwa, lambda: self.app.audio(zp, None),
-                               self._waznosc(p, typ, zp, opis, auto), klucz=p.klucz)
+                               self._waznosc(p, typ, zp, opis, auto), klucz=p.klucz, auto=auto)
 
     def _waznosc(self, p, typ, zp, opis, auto):
         """Sprawdzenie, czy zapowiedź czekająca w kolejce jest jeszcze aktualna (gęsty ruch, zmiana stacji).
@@ -369,6 +370,8 @@ class OknoNaZywo(tk.Toplevel):
             teraz = datetime.now()
             if self.tablica is not tablica:
                 return "pomin", "zmieniono stację"
+            if auto and not self.automat_wl:          # (wątek głośnika – bez sięgania do zmiennych Tk)
+                return "pomin", "automat wyłączony"
             if auto:
                 limit = int(self.z.cfg.get("auto_waznosc_s", 120) or 120)
                 if (teraz - t0).total_seconds() > limit:
@@ -434,9 +437,12 @@ class OknoNaZywo(tk.Toplevel):
                 self.auto_v.set(False)
                 return
             self.planer.cfg = self.z.cfg
+            self.automat_wl = True
             self.log("AUTOMAT włączony")
         else:
-            self.log("AUTOMAT wyłączony")
+            self.automat_wl = False
+            n = self.app.glosnik.usun_auto()
+            self.log("AUTOMAT wyłączony" + (f" – usunięto {n} zapowiedzi automatu z kolejki" if n else ""))
 
     def zegar(self):
         if not self.winfo_exists():
@@ -460,8 +466,10 @@ class OknoNaZywo(tk.Toplevel):
                                 f"{zd.opis} – {self.z.szablony.get(zd.typ, {}).get('nazwa')}",
                                 lambda zp=zp: self.app.audio(zp, None),
                                 lambda t0=t0, tab=tab: ("pomin", "zmieniono stację") if self.tablica is not tab else
+                                ("pomin", "automat wyłączony") if not self.automat_wl else
                                 (("pomin", f"czekała w kolejce ponad {limit} s")
-                                 if (datetime.now() - t0).total_seconds() > limit else ("ok", None)))
+                                 if (datetime.now() - t0).total_seconds() > limit else ("ok", None)),
+                                auto=True)
                         else:
                             self.zapowiedz(zd.postoj, zd.typ, zd.opis, auto=True)
                 if self._ost_tabela is None or (teraz - self._ost_tabela).total_seconds() >= 20:
@@ -500,4 +508,7 @@ class OknoNaZywo(tk.Toplevel):
                                                           parent=self):
             return
         self.app.tablica_aktywna = None
+        if self.automat_wl:
+            self.automat_wl = False
+            self.app.glosnik.usun_auto()
         self.destroy()
