@@ -427,6 +427,29 @@ class Tablica:
         self.wersja += 1
         self.log(f"Realizacja: dane dla {n} pociągów")
 
+    def stabilny(self, klucz, warunek, teraz, limit_s=180):
+        """Stan potwierdzony dwiema odpowiedziami API: zmienia się dopiero wtedy, gdy nowy warunek
+        (np. „pociąg wjeżdża”) wyjdzie w dwóch kolejnych odczytach realizacji. Pojedyncza odpowiedź z innym
+        opóźnieniem niczego nie przełącza. Bez odczytów realizacji (tylko rozkład) – od razu; gdy nowa
+        odpowiedź nie przychodzi (odświeżanie wyłączone), po limit_s sekundach."""
+        pam = self.__dict__.setdefault("_stabilne", {})
+        st = pam.get(klucz)
+        if st is None:
+            st = pam[klucz] = {"stan": False, "wersje": set(), "od": None}
+        if bool(warunek) == st["stan"]:
+            st["wersje"], st["od"] = set(), None
+            return st["stan"]
+        st["wersje"].add(self.wersja)
+        st["od"] = st["od"] or teraz
+        if self.ostatnie_ops is None or len(st["wersje"]) >= 2 or (teraz - st["od"]).total_seconds() >= limit_s:
+            st["stan"], st["wersje"], st["od"] = bool(warunek), set(), None
+        return st["stan"]
+
+    def wymus(self, klucz, stan):
+        """Ustawia stan od razu (np. pociąg odjechał – zdejmujemy bez czekania na drugą odpowiedź)."""
+        pam = self.__dict__.setdefault("_stabilne", {})
+        pam[klucz] = {"stan": bool(stan), "wersje": set(), "od": None}
+
     def okno(self, od: datetime, do: datetime):
         out = [p for p in self.postoje.values() if p.czas_ref and od <= p.czas_ref <= do]
         return sorted(out, key=lambda p: p.czas_ref)
@@ -640,14 +663,20 @@ class Planer:
                         dodaj(k + ("opoznienie", "dalej", ost[1].isoformat()), typ, p, teraz,
                               f"Opóźnienie dalej: +{op} min")
             # --- wjazd (§3 ust. 15 pkt 1)
+            # zapowiedź wjazdu dopiero, gdy dwie kolejne odpowiedzi API potwierdzą, że pociąg jest w oknie
+            # wjazdu (pojedyncza zmiana opóźnienia nie wywoła zapowiedzi „za wcześnie”)
+            limit = 1.5 * max(60, self._c("odswiezanie_s", 120))
             if rola == "poczatkowa":
                 t_odj = p.rzecz_odj()
                 t_wj = t_odj - self._c("auto_poczatkowa_min", 10) * m
-                dodaj(k + ("wjazd",), typ_dla(p, "wjazd", prog), p, t_wj, "Wjazd (stacja początkowa)")
+                w_oknie = t_wj <= teraz < t_odj
+                opis = "Wjazd (stacja początkowa)"
             else:
                 t_wj = p.rzecz_przyj() - self._c("auto_wjazd_min", 3) * m
-                dodaj(k + ("wjazd",), typ_dla(p, "wjazd", prog), p, t_wj,
-                      "Wjazd" + (" (koniec biegu)" if rola == "koncowa" else ""))
+                w_oknie = t_wj <= teraz < p.rzecz_przyj()
+                opis = "Wjazd" + (" (koniec biegu)" if rola == "koncowa" else "")
+            if tablica.stabilny(k + ("wjazd",), w_oknie, teraz, limit) and w_oknie:
+                dodaj(k + ("wjazd",), typ_dla(p, "wjazd", prog), p, teraz, opis)
             if rola == "koncowa" or p.tylko_wysiadanie:      # §3 ust. 10 pkt 3: na końcowej tylko wjazd
                 continue
             # --- postój > 5 min, powtarzany co 5 min (§3 ust. 15 pkt 2)

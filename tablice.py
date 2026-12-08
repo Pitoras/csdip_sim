@@ -176,18 +176,17 @@ def peronowe(tablica, cfg, teraz=None):
     stoi: od przyjazdu do rzeczywistego odjazdu. Stacja początkowa – od podstawienia
     (auto_poczatkowa_min przed odjazdem); kończący bieg – jeszcze 3 min po przyjeździe.
 
-    Histereza: pociąg, który raz się pojawił, zostaje na tablicy, aż minie koniec jego okna (odjazd albo
-    3 min po przyjeździe końcowym) – nawet gdy w międzyczasie API podniesie opóźnienie i wyliczony początek
-    okna przesunie się w przyszłość. Etap „stoi” nie wraca już do „wjeżdża”. Pamięć jest wspólna dla
-    wszystkich tablic tej stacji (trzymana przy obiekcie rozkładu)."""
+    Potwierdzenie: pociąg pojawia się (i znika przed końcem okna, np. gdy opóźnienie wzrosło) dopiero, gdy
+    dwie kolejne odpowiedzi API to potwierdzą – Tablica.stabilny(). Etap „wjeżdża” / „stoi” tak samo.
+    Po końcu okna (odjazd, 3 min po przyjeździe końcowym) znika od razu. Pamięć jest wspólna dla wszystkich
+    tablic i automatu zapowiedzi tej stacji (trzymana przy obiekcie rozkładu)."""
     teraz = teraz or datetime.now()
     wj = timedelta(minutes=int(cfg.get("auto_wjazd_min", 3) or 3))
     pocz = timedelta(minutes=int(cfg.get("auto_poczatkowa_min", 10) or 10))
     wzorce = [w.strip() for w in str(cfg.get("wazne_stacje", "")).split(",")]
     krok = int(cfg.get("krok_opoznienia", 5) or 5)
     perony, out, nastepne = {}, [], {}
-    pam = tablica.__dict__.setdefault("_na_peronie", {})      # klucz pociągu -> etap, w jakim go pokazano
-    widziane = set()
+    limit = 1.5 * max(60, int(cfg.get("odswiezanie_s", 120) or 120))
     for p in tablica.okno(teraz - timedelta(hours=6), teraz + timedelta(hours=6)):
         if p.techniczny or p.przejazd:
             continue
@@ -197,7 +196,6 @@ def peronowe(tablica, cfg, teraz=None):
         if per:
             perony.setdefault(per, set()).add(tor)
         if p.odwolany:
-            pam.pop(p.klucz, None)
             continue
         rp, ro = p.rzecz_przyj(), p.rzecz_odj()
         # kilka najbliższych odjazdów z toru (wyświetlacze krawędziowe kat. B i B-, Ipi-6 § 10 ust. 10)
@@ -221,16 +219,14 @@ def peronowe(tablica, cfg, teraz=None):
                 continue
             od, do_ = rp - wj, ro
             etap = "wjeżdża" if teraz < rp else "stoi"
-        if p.klucz in pam:
-            if teraz >= do_:                     # odjechał / minął czas po przyjeździe końcowym
-                del pam[p.klucz]
-                continue
-            if pam[p.klucz] == "stoi":            # raz stoi – nie wraca do „wjeżdża”
-                etap = "stoi"
-        elif not (od <= teraz < do_):
+        kl = ("peron",) + tuple(p.klucz)
+        if teraz >= do_:                         # odjechał / minął czas po przyjeździe końcowym – od razu
+            tablica.wymus(kl, False)
             continue
-        pam[p.klucz] = etap
-        widziane.add(p.klucz)
+        if not tablica.stabilny(kl, od <= teraz, teraz, limit):
+            continue
+        if p.rola != "poczatkowa":
+            etap = "stoi" if tablica.stabilny(kl + ("stoi",), teraz >= rp, teraz, limit) else "wjeżdża"
         plan = p.przyj if koncowa else p.odj
         op = S.zaokraglij_opoznienie(int((p.op_p if koncowa else p.op_odj()) or 0), krok)
         przez = _przez(p, wstecz=True) if koncowa else _przez(p)
@@ -244,8 +240,6 @@ def peronowe(tablica, cfg, teraz=None):
             "peron": per, "tor": tor, "odwolany": False, "uwagi": uwagi,
             "etap": etap, "koncowa": koncowa,
         })
-    for k in [k for k in pam if k not in widziane]:  # pociągi, które zniknęły z danych
-        del pam[k]
     return {"perony": [{"peron": k, "tory": sorted((t for t in v if t), key=_klucz_peronu)}
                        for k, v in sorted(perony.items(), key=lambda x: _klucz_peronu(x[0]))],
             "pociagi": out,
