@@ -774,8 +774,8 @@ class TablicaLedMatrix(Bazowa):
             tekst("godz", self._godz(r.get("godz")), "center")
             tekst("cel", (r.get("cel") or "").upper())
             tekst("kat", (r.get("kat") or "").strip()[:4], "center")
-            # środkowy pas: cała treść (stacje pośrednie ze skrótami, nazwa pociągu) przewija się stale –
-            # wjeżdża z prawej, wyjeżdża w lewo i wraca
+            # środkowy pas: stacje pośrednie ze skrótami i nazwa pociągu – gdy się mieszczą, stoją przy lewej
+            # krawędzi; gdy nie – cała treść przewija się (wjeżdża z prawej, wyjeżdża w lewo i wraca)
             f2 = self.cz["r2"]
             if r.get("koncowa"):
                 tresc = "POCIĄG KOŃCZY BIEG"
@@ -792,8 +792,11 @@ class TablicaLedMatrix(Bazowa):
             if tresc:
                 t = f2.tekst(tresc)
                 px, py, pw, ph, _ = self.POLA["r2"]
-                okres = pw + t.shape[1]
-                x = pw - int(p) % okres                   # lewa krawędź tekstu w polu
+                if t.shape[1] <= pw - 2:
+                    x = 1                                 # mieści się – stoi przy lewej krawędzi
+                else:
+                    okres = pw + t.shape[1]
+                    x = pw - int(p) % okres               # lewa krawędź tekstu w polu
                 pas = np.zeros((t.shape[0], pw), bool)
                 a0, b0 = max(0, x), min(pw, x + t.shape[1])
                 if b0 > a0:
