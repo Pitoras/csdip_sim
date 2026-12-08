@@ -474,13 +474,26 @@ class TablicaLCDKraw(Bazowa):
 
 class TablicaKlapkiKraw(Bazowa):
     """Wskaźnik peronowy klapkowy w stylu Solari (ciemny, jak duża tablica klapkowa).
-    U góry stacja docelowa (20 znaków), niżej zegar, kategoria, „PRZEZ” (dwie linijki), „GODZ.”."""
-    VW, VH = 1180, 400
+    U góry stacja docelowa, niżej zegar, kategoria, „PRZEZ” (dwie linijki), „GODZ.”.
+    Liczba klapek stacji: ustawiona ręcznie albo (0) dopasowana do proporcji okna – szersza tablica ma
+    więcej klapek, a pola „przez” i uwag rosną razem z nią."""
+    VW0, VH = 1180, 400
+    KROK_KL = 55.5                                    # rozstaw klapek stacji
+
+    def liczba_klapek(self, w, h):
+        n = int(self.u.get("cel_peron", 0) or 0)
+        if n:
+            return max(8, min(40, n))
+        # wysokość obudowy z pasem peronu = VH·1,15; szerokość, jaką da okno przy tej wysokości
+        vw = w / max(1, h) * self.VH * 1.15 / 0.98 * 0.98
+        return max(20, min(40, int((vw - 68) // self.KROK_KL)))
 
     def zbuduj(self, w, h):
         cv = self.cv
         cv.delete("all")
         cv.configure(bg="#0e0f12")
+        self.n_cel = n = self.liczba_klapek(w, h)
+        self.VW = max(self.VW0, int(68 + n * self.KROK_KL))
         s, ox, oy, _ = self.obudowa(w, h, self.VW, self.VH, rama=0, pas=0.15, kolor="#101010", obrys="#2a2a2a")
         self.s = s
         X = lambda v: ox + v * s
@@ -492,11 +505,12 @@ class TablicaKlapkiKraw(Bazowa):
         ob.jasne = True
         self.klapki = []
         # stacja docelowa
-        self.cel = [T.Klapka(cv, ob, X(34 + j * 55.5), Y(30), 52 * s, 86 * s, T.ALF_ZNAKI, "znak") for j in range(20)]
+        self.cel = [T.Klapka(cv, ob, X(34 + j * self.KROK_KL), Y(30), 52 * s, 86 * s, T.ALF_ZNAKI, "znak")
+                    for j in range(n)]
         # zegar: po lewej (jak na wskaźnikach Solari), po prawej albo bez – pola przesuwają się / poszerzają
         zeg = self.okno.u.get("klapki_zegar", "lewy")
         dx = 0 if zeg == "lewy" else -256            # bez zegara po lewej pola zaczynają się od krawędzi
-        ext = 256 if zeg == "brak" else 0            # bez zegara „przez” i uwagi są szersze
+        ext = (256 if zeg == "brak" else 0) + (self.VW - self.VW0)   # szersza tablica – szersze „przez” i uwagi
         self.zegar_xy = {"lewy": (X(150), Y(278), 92 * s), "prawy": (X(self.VW - 150), Y(278), 92 * s)}.get(zeg)
         # kategoria, PRZEZ, godzina, uwagi
         self.p_kat, self.p_przez, self.p_uw = T.Pierscien(), T.Pierscien(), T.Pierscien()
@@ -534,7 +548,8 @@ class TablicaKlapkiKraw(Bazowa):
         for k, (a, c, o) in zip(slowne, pam):
             k.idx, k.cel, k.od = (k.alfabet.index(v) if v in k.alfabet else 0 for v in (a, c, o))
             k._stan = None
-        cel = T.skroc((r.get("cel") or "").upper(), 20).ljust(20) if r else " " * 20
+        n = len(self.cel)
+        cel = T.skroc((r.get("cel") or "").upper(), n).ljust(n) if r else " " * n
         for k, z in zip(self.cel, cel):
             k.ustaw(z)
         g = (r.get("godz") or "").replace(":", "").rjust(4) if r else "    "

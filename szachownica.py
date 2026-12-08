@@ -628,6 +628,8 @@ class DialogPola(tk.Toplevel):
             pola = [p for p in pola if p[0] not in ("wiersze", "na_modul", "panele", "cel")]
             if st == "lcd":
                 pola = [("panele_peron", "moduły", 3, 8, 1)] + pola
+            if st == "klapki":
+                pola = [("cel_peron", "klapki kierunku (0 = auto)", 0, 40, 1)] + pola
         for k, opis, mn, mx, kr in pola:
             v = tk.IntVar(value=int(ust.get(k, mn)))
             wiersz(opis, tk.Spinbox(self.ramka, from_=mn, to=mx, increment=kr, textvariable=v, width=6))

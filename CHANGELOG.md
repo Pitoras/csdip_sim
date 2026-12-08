@@ -29,6 +29,8 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Szachownica: pole **zegar** (klapkowy Pragotron albo analogowy) i przenoszenie tablic – przeciąganiem
   myszą albo strzałkami w okienku pola.
 - Tablica klapkowa: opcja wyłączenia zegara.
+- Peronowa klapkowa: liczba klapek kierunku dopasowana do proporcji okna (szersze okno – więcej klapek,
+  „przez” i uwagi rosną razem z tablicą) albo ustawiona ręcznie („klapki kierunku”, 0 = auto).
 - Peronowa klapkowa: zegar po lewej, po prawej albo bez – pola przesuwają się, bez zegara „przez”
   i uwagi są szersze (też w szachownicy).
 - LCD 1W: zegar po lewej, po prawej albo bez (pasek okna i szachownica).

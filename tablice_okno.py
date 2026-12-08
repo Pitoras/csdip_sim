@@ -31,7 +31,8 @@ PLIK_USTAWIEN = "tablice_okno.json"
 DOMYSLNE = {
     "styl": "led", "typ": "odjazdy", "uklad": "poziomo", "peron": "", "tor": "",
     "peron_tryb": "najblizszy", "tft_zegar": "prawy", "klapki_zegar": "lewy", "lcd1w_zegar": "lewy", "tft": {},
-    "klapki": {"wiersze": 12, "cel": 20, "auto": 1, "szybkosc": 9, "dzwiek": 1, "glosnosc": 60, "zegar": 1},
+    "klapki": {"wiersze": 12, "cel": 20, "auto": 1, "szybkosc": 9, "dzwiek": 1, "glosnosc": 60, "zegar": 1,
+               "cel_peron": 0},
     "led": {"wiersze": 9, "na_modul": 3, "panele": 8, "v": 32},
     "lcd": {"wiersze": 9, "na_modul": 3, "panele": 8, "krok_ms": 150, "panele_peron": 4},
     "flipdot": {"wiersze": 0, "cel": 16, "v": 0, "dzwiek": 1, "glosnosc": 60},
@@ -1605,6 +1606,8 @@ class OknoTablicy(tk.Toplevel):
             pola = [p for p in pola if p[0] not in ("wiersze", "na_modul", "panele", "cel")]
             if st == "lcd":
                 pola = [("panele_peron", "moduły", 3, 8, 1)] + pola
+            if st == "klapki":
+                pola = [("cel_peron", "klapki kierunku (0 = auto)", 0, 40, 1)] + pola
         for k, opis, mn, mx, kr in pola:
             tk.Label(self.ramka_pol, text=f" {opis}:", bg="#222", fg="white").pack(side="left")
             v = tk.IntVar(value=int(self.u[st].get(k, DOMYSLNE[st].get(k, mn))))
