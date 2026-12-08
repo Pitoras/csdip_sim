@@ -41,6 +41,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Klapki: zawiasy tylko na dużych klapkach i znacznie mniejsze – nie nachodzą już na litery.
 
 ### Poprawki
+- LCD 1W: przy pociągu kończącym bieg napis „ze stacji / from” przed nazwą stacji.
 - LCD peronowa (2 rzędy modułów): obie linijki stacji pośrednich przewijają się osobno, gdy się nie mieszczą.
 - LCD 1W: opóźnienie nie jest już wypisywane w dolnym pasku dwa razy.
 - LCD 1W wg zdjęcia z Wieliczki: bez przewoźnika i prawego pola; stacja docelowa na całą szerokość

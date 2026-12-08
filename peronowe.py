@@ -635,8 +635,14 @@ class TablicaLCD1W(Bazowa):
             r = pp[0]
             self._t(r.get("godz"), 1, 0, 92, 31, 26)
             cel = r.get("cel") or ""
-            sz = W - 96 - 2
-            self._t(cel, 96, 0, sz, 31, 26, przes=kr if szer_kzl(cel, 26) > sz else None)
+            xc = 96
+            if r.get("koncowa"):                       # pociąg kończy bieg: „ze stacji / from” przed nazwą
+                wz = int(max(szer_kzl("ze stacji", 8), szer_kzl("from", 8))) + 4
+                self._t("ze stacji", 96, 3, wz, 11, 8)
+                self._t("from", 96, 15, wz, 11, 8)
+                xc = 96 + wz
+            sz = W - xc - 2
+            self._t(cel, xc, 0, sz, 31, 26, przes=kr if szer_kzl(cel, 26) > sz else None)
             nr = numer(r)
             M.prostokat(0, 33, 92, 11, (255, 255, 255))
             self._t(nr, 2, 33, 88, 11, 8, kolor=(0, 0, 0), przes=kr if szer_kzl(nr, 8) > 88 else None)
