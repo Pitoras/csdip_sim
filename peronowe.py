@@ -10,7 +10,9 @@ Wzory:
 Pociąg jest pokazywany, gdy wjeżdża i dopóki stoi (dane: tablice.peronowe); tryb „kilka najbliższych”
 pokazuje najbliższe odjazdy z toru (wyświetlacze kat. B i B-).
 """
+import itertools
 import math
+import re
 import os
 import time
 import tkinter as tk
@@ -20,6 +22,7 @@ from datetime import datetime
 import numpy as np
 from PIL import Image, ImageDraw, ImageTk
 
+import live as L
 import skroty
 import tablice_okno as T
 
@@ -847,18 +850,20 @@ class TablicaLedMatrix(Bazowa):
             # środkowy pas: stacje pośrednie ze skrótami i nazwa pociągu – gdy się mieszczą, stoją przy lewej
             # krawędzi; gdy nie – cała treść przewija się (wjeżdża z prawej, wyjeżdża w lewo i wraca)
             f2 = self.cz["r2"]
+            px, py, pw, ph, _ = self.POLA["r2"]
             if r.get("koncowa"):
                 tresc = "POCIĄG KOŃCZY BIEG"
-            else:
-                via = []
-                for st_ in r.get("przez") or []:
-                    via.append(skroty.wszystkie(st_.upper()))
+            elif self.okno.u.get("ledmatrix_przez", "oryginalna") == "rozszerzona":
+                # rozszerzona: do 6 najważniejszych stacji pełnymi nazwami (ze skrótami), przewijana
+                via = [skroty.wszystkie(st_.upper()) for st_ in L.wybierz_przez(r.get("przez") or [], 6,
+                                                                               self._wzorce())]
                 tresc = " - ".join(via)
                 if r.get("nazwa"):
                     tresc = (tresc + "   " if tresc else "") + f"\"{r['nazwa'].upper()}\""
+            else:
+                tresc = self._przez_oryginalna(r, pw - 2)
             if tresc:
                 t = f2.tekst(tresc)
-                px, py, pw, ph, _ = self.POLA["r2"]
                 if t.shape[1] <= pw - 2:
                     x = 1                                 # mieści się – stoi przy lewej krawędzi
                 else:
@@ -875,6 +880,62 @@ class TablicaLedMatrix(Bazowa):
             if op:
                 tekst("opozn", str(min(999, op)), "center", False)
         return st
+
+    # słowa wyróżniające stację w obrębie miejscowości – w formie „Oryginalnej” pomijane
+    _DOPISKI = re.compile(r"\s+(?:Gł\.?|Główn[ayei]|Centraln[ayei]|Zachodni[ae]?|Wschodni[ae]?|Północn[ayei]|"
+                          r"Południow[ayei]|Miasto|Wschód|Zachód|Północ|Południe|Centrum|Osobow[ayei]|"
+                          r"Dworzec|Stacja)(?=\s|$)", re.I)
+
+    def _wzorce(self):
+        app = getattr(self.okno, "app", None)
+        cfg = getattr(getattr(app, "z", None), "cfg", {}) or {}
+        return [w.strip() for w in str(cfg.get("wazne_stacje", "")).split(",")]
+
+    @classmethod
+    def miejscowosc(cls, nazwa):
+        return cls._DOPISKI.sub("", (nazwa or "").strip()).strip()
+
+    def _przez_oryginalna(self, r, szer):
+        """Stała (nieprzewijana) forma jak na oryginalnym wyświetlaczu: „- Poznań, Łódź   "NAZWA"” –
+        same miejscowości (bez Główny, Zachodni…), bez powtórzeń i bez miejscowości docelowej,
+        2–3 najważniejsze, tyle ile zmieści się na matrycy."""
+        cel = self.miejscowosc(r.get("cel"))
+        wz0 = [w for w in self._wzorce() if w]
+        # ważność liczona z PEŁNYCH nazw (wzorce typu „Główn”), potem skracamy do miejscowości;
+        # ważne miejscowości znaczymy \x00, żeby wybierz_przez() je rozpoznał
+        miejsc, wazne = [], set()
+        for st_ in r.get("przez") or []:
+            m = self.miejscowosc(st_)
+            if not m or m == cel:
+                continue
+            if any(w.lower() in st_.lower() for w in wz0):
+                wazne.add(m)
+            if m not in miejsc:
+                miejsc.append(m)
+        miejsc = [m + "\x00" if m in wazne else m for m in miejsc]
+        wz = ["\x00"]
+        nazwa = f"\"{r['nazwa'].upper()}\"" if r.get("nazwa") else ""
+        f2 = self.cz["r2"]
+
+        def tekst(via):
+            t = ("- " + ", ".join(v.rstrip("\x00") for v in via)) if via else ""
+            return (t + "   " if t and nazwa else t) + nazwa
+
+        # kandydaci: 6 najważniejszych; z nich 3, 2 albo 1 – najpierw wybór „wzorcowy” (ważne stacje rozłożone
+        # po trasie), potem inne zestawy: więcej ważnych, szerzej rozłożone po trasie
+        kand = L.wybierz_przez(miejsc, 6, wz)
+        ważna = lambda m: any(w.lower() in m.lower() for w in wz)
+        for n in range(min(3, len(kand)), 0, -1):
+            pierwszy = tuple(L.wybierz_przez(kand, n, wz))
+            zestawy = sorted(itertools.combinations(range(len(kand)), n),
+                             key=lambda c: (-sum(ważna(kand[i]) for i in c), -(c[-1] - c[0]), c))
+            for c in [pierwszy] + [tuple(kand[i] for i in c) for c in zestawy]:
+                t = tekst(list(c))
+                if f2.tekst(t).shape[1] <= szer:
+                    return t
+        if nazwa and f2.tekst(nazwa).shape[1] <= szer:
+            return nazwa
+        return f2.dopasuj(nazwa, szer, T.SKROTY) if nazwa else ""
 
     def odswiez(self, p=None):
         if not hasattr(self, "R"):

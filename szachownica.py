@@ -59,7 +59,8 @@ class Komorka:
         self.u = copy.deepcopy(T.DOMYSLNE)
         for st, wart in (cfg.get("ust") or {}).items():
             self.u.setdefault(st, {}).update(wart)
-        for k in ("peron", "tor", "peron_tryb", "tft_zegar", "klapki_zegar", "lcd1w_zegar"):
+        for k in ("peron", "tor", "peron_tryb", "tft_zegar", "klapki_zegar", "lcd1w_zegar",
+                  "ledmatrix_przez"):
             if k in cfg:
                 self.u[k] = cfg[k]
         self.typ = cfg.get("typ", "odjazdy")
@@ -623,6 +624,12 @@ class DialogPola(tk.Toplevel):
                 wiersz("Zegar", ttk.Combobox(self.ramka, textvariable=v_z, state="readonly", width=8,
                                              values=("lewy", "prawy", "brak")))
                 self.wart[klucz] = v_z
+            if st in T.PRZEZ_STYLU:
+                klucz, dom, wart = T.PRZEZ_STYLU[st]
+                v_pz = tk.StringVar(value=dict(wart).get(self.cfg.get(klucz, dom), dict(wart)[dom]))
+                wiersz("Przez", ttk.Combobox(self.ramka, textvariable=v_pz, state="readonly", width=12,
+                                             values=[n for _, n in wart]))
+                self.wart["przez:" + klucz] = v_pz
         pola = list(T.POLA.get(st, []))
         if typ == "peron":
             pola = [p for p in pola if p[0] not in ("wiersze", "na_modul", "panele", "cel")]
@@ -660,6 +667,9 @@ class DialogPola(tk.Toplevel):
                 continue
             if k.startswith("ust:"):
                 self.cfg["ust"].setdefault("klapki" if typ == "zegar" else st, {})[k[4:]] = int(x)
+            elif k.startswith("przez:"):
+                wart = next((w for kl, _, w in T.PRZEZ_STYLU.values() if kl == k[6:]), ())
+                self.cfg[k[6:]] = {n: kk for kk, n in wart}.get(x, x)
             elif k == "peron_tryb":
                 self.cfg[k] = "lista" if x == "kilka najbliższych" else "najblizszy"
             else:

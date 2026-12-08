@@ -30,7 +30,8 @@ PLIK_USTAWIEN = "tablice_okno.json"
 
 DOMYSLNE = {
     "styl": "led", "typ": "odjazdy", "uklad": "poziomo", "peron": "", "tor": "",
-    "peron_tryb": "najblizszy", "tft_zegar": "prawy", "klapki_zegar": "lewy", "lcd1w_zegar": "lewy", "tft": {},
+    "peron_tryb": "najblizszy", "tft_zegar": "prawy", "klapki_zegar": "lewy", "lcd1w_zegar": "lewy",
+    "ledmatrix_przez": "oryginalna", "tft": {},
     "klapki": {"wiersze": 12, "cel": 20, "auto": 1, "szybkosc": 9, "dzwiek": 1, "glosnosc": 60, "zegar": 1,
                "cel_peron": 0},
     "led": {"wiersze": 9, "na_modul": 3, "panele": 8, "v": 32},
@@ -1426,6 +1427,9 @@ STYLE_TYPU = {"peron": ["klapki", "led", "lcd", "lcd1w", "ledmatrix", "tft"],
 ZAMIENNIKI = {"flipdot": "klapki", "lcd1w": "lcd", "ledmatrix": "led", "tft": "led"}
 # tablice peronowe z zegarem: klucz ustawienia strony zegara (lewy / prawy / brak) i wartość domyślna
 ZEGAR_STYLU = {"tft": ("tft_zegar", "prawy"), "klapki": ("klapki_zegar", "lewy"), "lcd1w": ("lcd1w_zegar", "lewy")}
+# forma pola „przez” (tablice peronowe): klucz ustawienia, domyślna, wartości (zapis, napis w oknie)
+PRZEZ_STYLU = {"ledmatrix": ("ledmatrix_przez", "oryginalna",
+                             (("oryginalna", "Oryginalna"), ("rozszerzona", "Rozszerzona")))}
 TYPY = [("odjazdy", "Odjazdy"), ("przyjazdy", "Przyjazdy"), ("dzielona", "Odj.+Przyj."), ("peron", "Peronowa")]
 
 
@@ -1569,6 +1573,14 @@ class OknoTablicy(tk.Toplevel):
                                   values=("prawy", "lewy", "brak"))
                 cb.pack(side="left")
                 cb.bind("<<ComboboxSelected>>", lambda e: self.zmiana())
+            if self.u["styl"] in PRZEZ_STYLU:
+                klucz, dom, wart = PRZEZ_STYLU[self.u["styl"]]
+                tk.Label(self.ramka_typu, text=" przez:", bg="#222", fg="white").pack(side="left")
+                self.v_przez = tk.StringVar(value=dict(wart).get(self.u.get(klucz, dom), dict(wart)[dom]))
+                cb = ttk.Combobox(self.ramka_typu, textvariable=self.v_przez, width=11, state="readonly",
+                                  values=[n for _, n in wart])
+                cb.pack(side="left")
+                cb.bind("<<ComboboxSelected>>", lambda e: self.zmiana())
             self.uzupelnij_perony()
 
     def uzupelnij_perony(self, d=None):
@@ -1678,6 +1690,9 @@ class OknoTablicy(tk.Toplevel):
             self.u["peron_tryb"] = "lista" if self.v_ptryb.get() == "kilka najbliższych" else "najblizszy"
         if hasattr(self, "v_zegar") and st_stary in ZEGAR_STYLU and self.u["typ"] == "peron":
             self.u[getattr(self, "_klucz_zegara", "tft_zegar")] = self.v_zegar.get()
+        if hasattr(self, "v_przez") and st_stary in PRZEZ_STYLU and self.u["typ"] == "peron":
+            klucz, _, wart = PRZEZ_STYLU[st_stary]
+            self.u[klucz] = {n: k for k, n in wart}.get(self.v_przez.get(), self.u.get(klucz))
         if self.u["styl"] != st_stary or self.u["typ"] != typ_stary:
             self.pola()
             self.pola_typu()
