@@ -918,7 +918,7 @@ class TablicaLedMatrix(Bazowa):
         f2 = self.cz["r2"]
 
         def tekst(via):
-            t = ("- " + ", ".join(v.rstrip("\x00") for v in via)) if via else ""
+            t = ("- " + ", ".join(v.rstrip("\x00").upper() for v in via)) if via else ""
             return (t + "   " if t and nazwa else t) + nazwa
 
         # kandydaci: 6 najważniejszych; z nich 3, 2 albo 1 – najpierw wybór „wzorcowy” (ważne stacje rozłożone

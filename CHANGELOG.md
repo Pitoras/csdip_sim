@@ -7,7 +7,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 
 ### Nowe
 - Led-Matrix (tablica peronowa): wybór formy pola „przez”. „Oryginalna” (domyślna) – stała, jak na
-  prawdziwym wyświetlaczu: `- Poznań, Łódź   "NAZWA"`, same miejscowości (bez Główny, Zachodni…),
+  prawdziwym wyświetlaczu: `- POZNAŃ, ŁÓDŹ   "NAZWA"`, same miejscowości (bez Główny, Zachodni…),
   2–3 najważniejsze, tyle ile zmieści się na matrycy. „Rozszerzona” – przewijana, do 6 najważniejszych
   stacji pełnymi nazwami.
 - Dziennik diagnostyczny `dane/dziennik/RRRR-MM-DD.txt` (14 dni, wyłączany w ustawieniach): każda zmiana
