@@ -34,7 +34,7 @@ DOMYSLNE = {
     "klapki": {"wiersze": 12, "cel": 20, "auto": 1, "szybkosc": 9, "dzwiek": 1, "glosnosc": 60, "zegar": 1},
     "led": {"wiersze": 9, "na_modul": 3, "panele": 8, "v": 32},
     "lcd": {"wiersze": 9, "na_modul": 3, "panele": 8, "krok_ms": 250, "panele_peron": 4},
-    "flipdot": {"wiersze": 0, "cel": 16, "v": 160},
+    "flipdot": {"wiersze": 0, "cel": 16, "v": 0, "dzwiek": 1, "glosnosc": 60},
     "lcd1w": {"krok_ms": 250},
     "ledmatrix": {"v": 20},
 }
@@ -49,7 +49,7 @@ POLA = {
             ("krok_ms", "ms/px", 50, 2000, 50)],
     "tft": [],
     "flipdot": [("wiersze", "wiersze (0 = auto)", 0, 30, 1), ("cel", "do stacji (znaki)", 10, 30, 1),
-                ("v", "kolumny/s", 20, 600, 20)],
+                ("v", "kolumny/s (0 = tempo dźwięku)", 0, 600, 20), ("glosnosc", "głośność %", 0, 100, 10)],
     "lcd1w": [("krok_ms", "ms/px", 50, 2000, 50)],
     "ledmatrix": [("v", "przewijanie kol/s", 5, 60, 5)],
 }
@@ -741,6 +741,41 @@ class DzwiekKlapek:
             return None
         self._aliasy[klucz] = al
         return al
+
+    # --- nagrania (np. przekładanie kropek FlipDot)
+    def nagranie(self, nazwa):
+        """Nagranie z dane/dzwieki/<nazwa> (własne) albo dzwieki/<nazwa> (dołączone do programu),
+        przeliczone na RATE i znormalizowane; None, gdy nie ma."""
+        if nazwa in self._probki:
+            return self._probki[nazwa]
+        a = None
+        for kat in (os.path.join(E.DANE, "dzwieki"), os.path.join(E.ZASOBY, "dzwieki")):
+            try:
+                import audio
+                a, fr = audio.surowy_wav(os.path.join(kat, nazwa))
+                if fr != self.RATE:
+                    a = np.interp(np.arange(0, len(a), fr / self.RATE), np.arange(len(a)), a).astype(np.float32)
+                a = (a * (0.9 / max(1e-6, float(np.abs(a).max())))).astype(np.float32)
+                break
+            except Exception:
+                a = None
+        self._probki[nazwa] = a
+        return a
+
+    def graj(self, nazwa, kanal=0):
+        """Odtwarza nagranie; w trybie MCI każdy `kanal` ma osobny alias, więc kilka nagrań gra naraz."""
+        if not self.tryb or self.glosnosc <= 0:
+            return
+        a = self.nagranie(nazwa)
+        if a is None:
+            return
+        if self.tryb == "sd":
+            if len(self._graj) < 16:
+                self._graj.append([a * self.glosnosc, 0])
+        elif self.tryb == "mci":
+            al = self._alias(nazwa, kanal, a)
+            if al:
+                self._mci(f"play {al} from 0", None, 0, 0)
 
     def klik(self, n):
         if n <= 0 or not self.tryb or self.glosnosc <= 0:
@@ -1595,6 +1630,11 @@ class OknoTablicy(tk.Toplevel):
             tk.Checkbutton(self.ramka_pol, text="zegar", variable=self.v_zegar_kl, command=self.zmiana,
                            bg="#222", fg="white", selectcolor="#444", activebackground="#333",
                            activeforeground="white").pack(side="left", padx=(8, 0))
+        elif st == "flipdot":
+            self.v_dzwiek = tk.IntVar(value=int(self.u["flipdot"].get("dzwiek", 1)))
+            tk.Checkbutton(self.ramka_pol, text="dźwięk", variable=self.v_dzwiek, command=self.zmiana,
+                           bg="#222", fg="white", selectcolor="#444", activebackground="#333",
+                           activeforeground="white").pack(side="left", padx=(8, 0))
 
     def zmiana(self):
         st_stary = self.u["styl"]
@@ -1603,6 +1643,11 @@ class OknoTablicy(tk.Toplevel):
                 try:
                     self.u[st_stary][k] = max(mn, min(mx, int(v.get())))
                 except (tk.TclError, ValueError):
+                    pass
+            if st_stary == "flipdot" and hasattr(self, "v_dzwiek"):
+                try:
+                    self.u["flipdot"]["dzwiek"] = int(self.v_dzwiek.get())
+                except tk.TclError:
                     pass
             if st_stary == "klapki" and hasattr(self, "v_dzwiek"):
                 try:

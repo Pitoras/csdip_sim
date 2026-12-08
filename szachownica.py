@@ -630,6 +630,10 @@ class DialogPola(tk.Toplevel):
             v = tk.IntVar(value=int(ust.get(k, mn)))
             wiersz(opis, tk.Spinbox(self.ramka, from_=mn, to=mx, increment=kr, textvariable=v, width=6))
             self.wart["ust:" + k] = v
+        if st == "flipdot":
+            v = tk.IntVar(value=int(ust.get("dzwiek", 1)))
+            wiersz("", ttk.Checkbutton(self.ramka, text="dźwięk", variable=v))
+            self.wart["ust:dzwiek"] = v
         if st == "klapki":
             for k, opis in (("dzwiek", "dźwięk"),) + ((("auto", "autodopasowanie"), ("zegar", "zegar"))
                                                       if typ != "peron" else ()):

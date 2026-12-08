@@ -17,6 +17,9 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - FlipDot: każda kolumna to osobna matryca o wysokości dopasowanej do czcionki – godzina dużymi cyframi
   z dwukropkiem i minutami małą czcionką przy górnej krawędzi, stacja czcionką z arkusza Pixel, „przez”
   i pociąg czcionką 5×7 (pociąg białymi kropkami także na odjazdach), peron dużymi cyframi.
+- FlipDot: dźwięk przekładania kropek z nagrań prawdziwych matryc (wiersz i zegar), fala w tempie
+  nagrania (prędkość 0 = tempo dźwięku), przełącznik „dźwięk” i głośność. Własne nagrania o tych samych
+  nazwach w `dane/dzwieki` mają pierwszeństwo.
 - Led-Matrix przerobiona wg zdjęć z Krakowa Głównego (policzona kropka w kropkę): obudowa z oknem
   (śruby, zawiasy), osobne matryce – w górnym rzędzie trzy (godzina │ stacja │ kategoria), środkowy pas
   ze stacjami pośrednimi i nazwą pociągu (cała treść stale przewijana od prawej do lewej), dolne pola minut opóźnienia i zegara (migający dwukropek).

@@ -4,3 +4,9 @@ Jeśli wrzucisz tu plik klapka.wav (nagranie JEDNEJ klapki – jedno „klik-kla
 dowolna częstotliwość próbkowania, mono lub stereo), tablica użyje go zamiast dźwięku syntetycznego:
 przy każdym kroku przewracania miesza tyle kopii (z losowym rozrzutem w czasie i głośności),
 ile klapek akurat się przewraca. Nowy plik działa po ponownym otwarciu okna tablicy.
+
+Dźwięk tablicy FlipDot.
+
+Program ma dołączone nagrania prawdziwych matryc: flipdot_stacja.wav (przekładanie wiersza) i
+flipdot_linia.wav (zegar). Jeśli wrzucisz tu własny plik o tej samej nazwie, zostanie użyty zamiast
+dołączonego. Przy prędkości 0 fala przekładania trwa tyle, co nagranie.

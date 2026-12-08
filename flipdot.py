@@ -9,6 +9,10 @@ Każda kolumna to osobna matryca obrotowych kropek, o wysokości dopasowanej do 
 Napisy nagłówka są nadrukowane na obudowie, w prawym górnym rogu kropkowy zegar. Zmiana treści wiersza
 idzie falą od lewej do prawej (kolumna po kolumnie, kropki w trakcie obrotu widać z boku), najwyżej
 4 wiersze naraz – reszta czeka w kolejce. Odjazdy – kropki żółtozielone, przyjazdy – białe.
+
+Dźwięk przekładania kropek – nagrania z prawdziwych matryc (dzwieki/flipdot_stacja.wav dla wiersza,
+dzwieki/flipdot_linia.wav dla zegara; własne pliki o tych nazwach w dane/dzwieki mają pierwszeństwo).
+Fala w wierszu trwa mniej więcej tyle, co nagranie (przy domyślnej prędkości).
 """
 import time
 import tkinter.font as tkfont
@@ -150,6 +154,7 @@ class TablicaFlipDot:
         self.t_kl = None
         self.item = cv.create_image(ox, oy, anchor="nw")
         self.foto = None
+        self._pred = None
         self._napisy(W, S)
         self._nowe(self.dane, od_razu=True)
         self._ustaw_zegar(od_razu=True)
@@ -266,6 +271,38 @@ class TablicaFlipDot:
             blok[self.zegar_maska[:blok.shape[0]]] = c[:blok.shape[0]][self.zegar_maska[:blok.shape[0]]]
         else:
             self.zegar["poz"] = 0.0
+            self._dzwiek("flipdot_linia.wav", 4)
+
+    def _predkosci(self):
+        """Kolumny na sekundę dla wierszy i zegara. 0 w ustawieniach = w tempie nagrań: fala przechodzi
+        przez całą szerokość tablicy w czasie nagrania wiersza, przez zegar – w czasie nagrania zegara."""
+        v = int(self.u.get("v", 0) or 0)
+        if v > 0:
+            return max(20, v), max(20, v)
+        p = getattr(self, "_pred", None)
+        if p is None:
+            W = self.stan.shape[1]
+            zw = szer_godz()
+            dl_w, dl_z = 3.9, 1.25
+            dz = self.okno.daj_dzwiek() if self.u.get("dzwiek", 1) else None
+            if dz:
+                for nazwa, i in (("flipdot_stacja.wav", 0), ("flipdot_linia.wav", 1)):
+                    a = dz.nagranie(nazwa)
+                    if a is not None:
+                        if i == 0:
+                            dl_w = len(a) / dz.RATE
+                        else:
+                            dl_z = len(a) / dz.RATE
+            p = self._pred = ((W + 2) / max(0.5, dl_w * 0.95), (zw + 2) / max(0.3, dl_z * 0.95))
+        return p
+
+    def _dzwiek(self, plik, kanal):
+        if not self.u.get("dzwiek", 1):
+            return
+        dz = self.okno.daj_dzwiek()
+        if dz:
+            dz.glosnosc = self.u.get("glosnosc", 60) / 100
+            dz.graj(plik, kanal)
 
     def ustaw_dane(self, d):
         stare = self.dane.get("demo")
@@ -316,7 +353,7 @@ class TablicaFlipDot:
 
     def tik(self):
         t = time.monotonic()
-        v = max(20, int(self.u.get("v", 160)))           # kolumn na sekundę
+        v, v_zeg = self._predkosci()
         if self.t_kl is None or t - self.t_kl > 0.25:
             dt = 1 / 30
         else:
@@ -324,10 +361,15 @@ class TablicaFlipDot:
         self.t_kl = t
         self._ustaw_zegar()
         self.aktywne = [wr for wr in self.aktywne if wr["poz"] is not None]
+        nowe = 0
         while len(self.aktywne) < self.WIERSZY_NARAZ and self.kolejka:
             wr = self.kolejka.pop(0)
             wr["poz"] = 0.0
             self.aktywne.append(wr)
+            nowe += 1
+        if nowe:                               # wiersze ruszające razem – jedno nagranie
+            self._kanal = (getattr(self, "_kanal", 0) + 1) % 4
+            self._dzwiek("flipdot_stacja.wav", self._kanal)
         if not self.aktywne and self.zegar["poz"] is None:
             self.t_kl = None
             return 100
@@ -336,6 +378,6 @@ class TablicaFlipDot:
             if self._fala(wr, self.maska_wiersza, v * dt, obrot):
                 self.aktywne.remove(wr)
         if self.zegar["poz"] is not None:
-            self._fala(self.zegar, self.zegar_maska, v * dt, obrot)
+            self._fala(self.zegar, self.zegar_maska, v_zeg * dt, obrot)
         self.pokaz(obrot)
         return 33

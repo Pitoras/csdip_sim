@@ -13,7 +13,7 @@ for mod in ("boto3", "botocore", "edge_tts", "miniaudio", "sounddevice", "reques
 a = Analysis(
     ["CSDIP Sim.pyw"],
     pathex=["."],
-    datas=[("web", "web"), ("LICENSE", "."), ("CHANGELOG.md", ".")],
+    datas=[("web", "web"), ("dzwieki", "dzwieki"), ("LICENSE", "."), ("CHANGELOG.md", ".")],
     hiddenimports=ukryte + ["PIL._tkinter_finder", "flipdot", "kropki", "kropki_czcionki", "peronowe", "szachownica", "generator_fraz"],
     excludes=["matplotlib", "pandas", "scipy", "IPython", "pytest"],
     noarchive=False,
