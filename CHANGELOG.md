@@ -6,6 +6,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ## Niewydane
 
 ### Nowe
+- Lista na żywo: wiersz pociągu, którego zapowiedź właśnie leci z głośnika, jest lekko podświetlony i pisany kursywą.
 - Led-Matrix (tablica peronowa): wybór formy pola „przez”. „Oryginalna” (domyślna) – stała, jak na
   prawdziwym wyświetlaczu: `- POZNAŃ, ŁÓDŹ   "NAZWA"`, same miejscowości (bez Główny, Zachodni…),
   2–3 najważniejsze, tyle ile zmieści się na matrycy. „Rozszerzona” – przewijana, do 6 najważniejszych

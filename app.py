@@ -75,7 +75,7 @@ class Glosnik(threading.Thread):
 
     def run(self):
         while True:
-            opis, fn, waznosc = self.q.get()
+            opis, fn, waznosc, klucz = self.q.get()
             try:
                 # 1) czy zapowiedź jest jeszcze aktualna (kolejka mogła urosnąć, stacja / stan pociągu się zmienić)
                 spr = self._sprawdz(waznosc, opis, fn)
@@ -94,6 +94,7 @@ class Glosnik(threading.Thread):
                         tekst, a = fn()
                 self.app.ui(lambda t=tekst, o=opis: self.app.dziennik(f"▶ {o}: {t}"))
                 self.app.ui(lambda o=opis: self.app.status(f"Mówię: {o}"))
+                self.app.ui(lambda k=klucz: self.app.mowi(k))
                 self.odtw.graj(a)
             except Exception as e:
                 traceback.print_exc()
@@ -101,13 +102,14 @@ class Glosnik(threading.Thread):
                 self.app.ui(lambda m=msg: self.app.dziennik("BŁĄD syntezy/odtwarzania: " + m, blad=True))
             finally:
                 self.app.ui(lambda: self.app.status(""))
+                self.app.ui(lambda: self.app.mowi(None))
                 self.app.ui(self.app.odswiez_fragmenty)
 
-    def dodaj(self, opis, fn, waznosc=None):
+    def dodaj(self, opis, fn, waznosc=None, klucz=None):
         """waznosc() -> ("ok", None) | ("pomin", powód) | ("zmiana", (nowy_opis, nowe_fn))"""
         import live
         live.dziennik(f"KOLEJKA + {opis}")
-        self.q.put((opis, fn, waznosc))
+        self.q.put((opis, fn, waznosc, klucz))
 
     def stop(self):
         try:
@@ -218,6 +220,12 @@ class App(tk.Tk):
 
     def status(self, s):
         self.status_v.set(s)
+
+    def mowi(self, klucz):
+        """Pociąg, którego zapowiedź właśnie leci z głośnika (None – cisza) – podświetlenie na liście na żywo."""
+        self.mowi_klucz = klucz
+        if self._live is not None and self._live.winfo_exists():
+            self._live.podswietl_mowiony()
 
     def dziennik(self, s, blad=False):
         print(s)

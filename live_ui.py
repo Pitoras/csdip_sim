@@ -87,6 +87,11 @@ class OknoNaZywo(tk.Toplevel):
         self.tv.tag_configure("op2", foreground="#c00000")
         self.tv.tag_configure("odw", foreground="#c00000", background="#fbe9e9")
         self.tv.tag_configure("skr", foreground="#1050b0")
+        # wiersz pociągu, którego zapowiedź właśnie leci (tag skonfigurowany jako ostatni – ma pierwszeństwo)
+        import tkinter.font as tkfont
+        self._f_mowi = tkfont.nametofont("TkDefaultFont").copy()
+        self._f_mowi.configure(slant="italic")
+        self.tv.tag_configure("mowi", background="#fff6cc", font=self._f_mowi)
         self.tv.bind("<Double-Button-1>", lambda e: self.do_formularza())
 
         akc = ttk.Frame(self)
@@ -311,7 +316,8 @@ class OknoNaZywo(tk.Toplevel):
             iid = "|".join(map(str, p.klucz))
             self._wiersze[iid] = p
             self._prop[iid] = prop
-            self.tv.insert("", "end", iid=iid, tags=(tag,), values=(
+            tagi = (tag, "mowi") if p.klucz == getattr(self.app, "mowi_klucz", None) else (tag,)
+            self.tv.insert("", "end", iid=iid, tags=tagi, values=(
                 f"{p.przyj:%H:%M}" if p.przyj and p.rola != "poczatkowa" else "",
                 f"{p.odj:%H:%M}" if p.odj and p.rola != "koncowa" else "",
                 f"{rz:%H:%M}" if rz else "", p.etykieta(), relacja, peron,
@@ -320,6 +326,18 @@ class OknoNaZywo(tk.Toplevel):
         if sel and sel[0] in self._wiersze:
             self.tv.selection_set(sel[0])
         self._ost_tabela = teraz
+
+    def podswietl_mowiony(self):
+        """Lekkie tło i kursywa dla wiersza pociągu, którego zapowiedź jest właśnie wygłaszana."""
+        k = getattr(self.app, "mowi_klucz", None)
+        iid = "|".join(map(str, k)) if k else None
+        for i in self.tv.tag_has("mowi"):
+            if i != iid:
+                self.tv.item(i, tags=tuple(t for t in self.tv.item(i, "tags") if t != "mowi"))
+        if iid and self.tv.exists(iid):
+            tagi = tuple(self.tv.item(iid, "tags"))
+            if "mowi" not in tagi:
+                self.tv.item(iid, tags=tagi + ("mowi",))
 
     def wybrany(self):
         sel = self.tv.selection()
@@ -337,7 +355,7 @@ class OknoNaZywo(tk.Toplevel):
         zp = L.do_zapowiedzi(p, typ, self.z.cfg, self._wielu(p))
         nazwa = f"{opis or self.z.szablony.get(typ, {}).get('nazwa', typ)} – {p.etykieta()}"
         self.app.glosnik.dodaj(nazwa, lambda: self.app.audio(zp, None),
-                               self._waznosc(p, typ, zp, opis, auto))
+                               self._waznosc(p, typ, zp, opis, auto), klucz=p.klucz)
 
     def _waznosc(self, p, typ, zp, opis, auto):
         """Sprawdzenie, czy zapowiedź czekająca w kolejce jest jeszcze aktualna (gęsty ruch, zmiana stacji).
