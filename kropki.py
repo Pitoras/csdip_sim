@@ -154,17 +154,30 @@ def normalizuj(txt):
     return txt
 
 
-def tekst(txt, znakow=None, wyr="left"):
-    """Tekst jako tablica kropek (WYS × znakow·KROK). znakow=None – szerokość dopasowana do tekstu."""
+def glif_gruby(c):
+    """Pogrubiona odmiana (jak „KRAKOW LOTNISKO” na tablicach flip-dot): każda kreska pionowa
+    na dwie kropki – znak 6 kropek szerokości."""
+    g = glif(c)
+    out = np.zeros((WYS, SZER + 1), bool)
+    out[:, :SZER] |= g
+    out[:, 1:] |= g
+    return out
+
+
+def tekst(txt, znakow=None, wyr="left", gruby=False):
+    """Tekst jako tablica kropek (WYS × znakow·krok). znakow=None – szerokość dopasowana do tekstu.
+    gruby=True – odmiana pogrubiona (krok 7 kropek zamiast 6)."""
     txt = normalizuj(txt)
     if znakow is not None:
         txt = txt[:znakow]
         pad = znakow - len(txt)
         txt = (" " * pad + txt) if wyr == "right" else (" " * (pad // 2) + txt + " " * (pad - pad // 2)) \
             if wyr == "center" else txt + " " * pad
-    out = np.zeros((WYS, max(1, len(txt) * KROK)), bool)
+    krok = KROK + (1 if gruby else 0)
+    out = np.zeros((WYS, max(1, len(txt) * krok)), bool)
     for i, c in enumerate(txt):
-        out[:, i * KROK:i * KROK + SZER] = glif(c)
+        g = glif_gruby(c) if gruby else glif(c)
+        out[:, i * krok:i * krok + g.shape[1]] = g
     return out
 
 

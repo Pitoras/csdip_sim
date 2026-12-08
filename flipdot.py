@@ -1,12 +1,11 @@
 """Tablica odjazdów / przyjazdów FlipDot (wzór: Gdańsk Główny, Kraków Główny – „ODJAZDY POCIĄGÓW”).
 
 Każda kolumna to osobny pas modułów z obrotowymi kropkami: godzina, stacja docelowa / początkowa,
-„przez” (albo „OPÓŹN. 50 minut”, „ODWOŁANY”), pociąg i peron. Jak na prawdziwych tablicach kolumny mają
-różne czcionki (proporcjonalne, z arkusza Pixel Bydgoszcz): godzina, stacja i peron – wysoka,
-„przez” – gruba i niższa, kategoria pociągu – średnia. Napisy nagłówka są nadrukowane na obudowie,
+„przez” (albo „OPÓŹN. 50 minut”, „ODWOŁANY”), pociąg i peron. Napisy nagłówka są nadrukowane na obudowie,
 w prawym górnym rogu kropkowy zegar. Zmiana treści wiersza idzie falą od lewej do prawej (kolumna po
 kolumnie, kropki w trakcie obrotu widać z boku), najwyżej 4 wiersze naraz – reszta czeka w kolejce.
-Odjazdy – kropki żółtozielone, przyjazdy – białe.
+Odjazdy – kropki żółtozielone, przyjazdy – białe. Czcionka kropkowa 5×7 w dwóch odmianach, jak na
+zdjęciach: godzina, stacja i zegar – pogrubiona (kreski na dwie kropki), „przez” i pociąg – zwykła.
 """
 import time
 import tkinter.font as tkfont
@@ -20,20 +19,18 @@ import tablice_okno as T
 
 KOLORY = {"odjazdy": (226, 236, 74), "przyjazdy": (240, 240, 230)}
 TYTULY = {"odjazdy": ("ODJAZDY POCIĄGÓW", "DEPARTURES"), "przyjazdy": ("PRZYJAZDY POCIĄGÓW", "ARRIVALS")}
-WYS_W = 18                 # wiersz w module: czcionka 16 kropek + margines u góry i u dołu
+WYS_W = K.WYS + 2          # wiersz w module: tekst + margines u góry i u dołu
 ROZSTAW = WYS_W + 1        # wiersze oddzielone linią styku modułów
 PRZERWA = 3                # odstęp między kolumnami modułów
-NAGLOWEK = 34              # wysokość nadrukowanego nagłówka (w kropkach)
-CZ_KOL = {"godz": "wysoka", "cel": "wysoka", "przez": "gruba", "kat": "srednia", "peron": "wysoka"}
+NAGLOWEK = 30              # wysokość nadrukowanego nagłówka (w kropkach)
 BOK, DOL = 4, 3
 
 
-def cz(k):
-    return K.Czcionka(CZ_KOL[k])
+GRUBE = {"godz": True, "cel": True, "przez": False, "poc": False}
 
 
-def szer_zegara():
-    return cz("godz").szerokosc("00:00") + 3
+def szer_panelu(znakow, gruby=False):
+    return znakow * (K.KROK + (1 if gruby else 0)) + 1
 
 
 class TablicaFlipDot:
@@ -47,17 +44,16 @@ class TablicaFlipDot:
         self.item = None
         self.zegar_txt = None
 
-    # --- układ (szerokości kolumn w kropkach; n_cel – ile mniej więcej znaków stacji)
+    # --- układ
     def kolumny(self, n_cel):
-        przez = max(cz("przez").szerokosc("OPÓŹN. 120 minut") + 3, int(n_cel * 7.2))
-        poc = cz("kat").szerokosc("TLK") + 5 + cz("peron").szerokosc("10") + 3
-        return [("godz", szer_zegara()), ("cel", n_cel * 10 + 2), ("przez", przez), ("poc", poc)]
+        n_przez = max(15, min(20, n_cel - 1))          # „OPÓŹN. 50 minut” musi się zmieścić
+        return [("godz", 5), ("cel", n_cel), ("przez", n_przez), ("poc", 6)]
 
     def wymiary(self, n, n_cel):
         x, kol = BOK, {}
-        for k, sz in self.kolumny(n_cel):
-            kol[k] = (x, sz)
-            x += sz + PRZERWA
+        for k, z in self.kolumny(n_cel):
+            kol[k] = (x, z)
+            x += szer_panelu(z, GRUBE[k]) + PRZERWA
         return kol, x - PRZERWA + BOK, NAGLOWEK + n * ROZSTAW + DOL
 
     def dopasuj(self, w, h):
@@ -69,7 +65,7 @@ class TablicaFlipDot:
             n = 3
             S = h / (NAGLOWEK + n * ROZSTAW + DOL)
             _, W0, _ = self.wymiary(n, 0)
-            n_cel = int((w / S - W0) // 17.2)                # „przez” rośnie razem z „do stacji”
+            n_cel = int((w / S - W0) // (2 * K.KROK + 1))   # „przez” rośnie razem z „do stacji”
         return max(1, min(30, n)), max(10, min(30, n_cel))
 
     def zbuduj(self, w, h):
@@ -92,15 +88,15 @@ class TablicaFlipDot:
         for i in range(n):
             y = NAGLOWEK + i * ROZSTAW
             for k, (x, z) in self.kol.items():
-                self.stan[y:y + WYS_W, x:x + z] = K.ZGASZONA
+                self.stan[y:y + WYS_W, x:x + szer_panelu(z, GRUBE[k])] = K.ZGASZONA
             self.wiersze.append({"y": y, "cel": np.zeros((WYS_W, W), bool), "maska": None, "poz": None})
         maska = np.zeros((WYS_W, W), bool)
         for k, (x, z) in self.kol.items():
-            maska[:, x:x + z] = True
+            maska[:, x:x + szer_panelu(z, GRUBE[k])] = True
         self.maska_wiersza = maska
         self.akt = np.zeros((H, W), bool)          # aktualne położenie kropek (True = jasna strona)
         # zegar kropkowy w prawym górnym rogu
-        zw = szer_zegara()
+        zw = szer_panelu(5, True)
         self.zegar_xy = (W - BOK - zw, 3)
         zx, zy = self.zegar_xy
         self.stan[zy:zy + WYS_W, zx:zx + zw] = K.ZGASZONA
@@ -158,35 +154,30 @@ class TablicaFlipDot:
         """Teksty kolumn wiersza (wielkie litery jak na zdjęciach, „minut” małymi)."""
         if not r:
             return {k: "" for k in self.kol}
+        przez = self.kol["przez"][1]
         op = int(r.get("opozn") or 0)
         if r.get("odwolany"):
             p = "ODWOŁANY"
         elif op > 0:
             p = f"OPÓŹN. {min(999, op)} minut"
+            if len(p) > przez:
+                p = f"OPÓŹN. {min(999, op)} min"
         else:
-            p = T.przez_jedna(r, self.okno).upper()
-        return {"godz": (r.get("godz") or "")[:5], "cel": (r.get("cel") or "").upper(), "przez": p,
-                "kat": (r.get("kat") or "").upper()[:4],
-                "peron": "".join(str(r.get("peron") or "").split())[:2]}
-
-    def _wstaw(self, out, k, txt, x, szer, wyr="left"):
-        """Tekst kolumny w czcionce tej kolumny, skracany do szerokości pola (Główny → Gł. itd.)."""
-        c = cz(k)
-        t = c.tekst(c.dopasuj(txt, szer, T.SKROTY), szer, wyr)
-        y = 1 + c.g0                                   # wspólna linia bazowa wszystkich czcionek
-        out[y:y + c.wys, x:x + szer] = t
+            p = T.skroc(T.przez_jedna(r, self.okno).upper(), przez)
+        kat = (r.get("kat") or "").upper()[:4]
+        per = "".join(str(r.get("peron") or "").split())[:2]
+        return {"godz": (r.get("godz") or "")[:5],
+                "cel": T.skroc((r.get("cel") or "").upper(), self.kol["cel"][1]),
+                "przez": p[:przez],
+                "poc": kat.ljust(4) + per.rjust(2)}
 
     def _bity(self, r):
         W = self.stan.shape[1]
         out = np.zeros((WYS_W, W), bool)
-        t = self._tresc(r)
-        for k in ("godz", "cel", "przez"):
-            x, sz = self.kol[k]
-            self._wstaw(out, k, t[k], x + 1, sz - 2)
-        x, sz = self.kol["poc"]
-        sp = cz("peron").szerokosc("10")
-        self._wstaw(out, "kat", t["kat"], x + 1, sz - sp - 4)
-        self._wstaw(out, "peron", t["peron"], x + sz - sp - 1, sp, "right")
+        for k, txt in self._tresc(r).items():
+            x, z = self.kol[k]
+            t = K.tekst(txt, z, gruby=GRUBE[k])
+            out[1:1 + K.WYS, x + 1:x + 1 + t.shape[1]] = t[:, :szer_panelu(z, GRUBE[k]) - 1]
         return out
 
     def _nowe(self, dane, od_razu=False):
@@ -214,7 +205,8 @@ class TablicaFlipDot:
         self.zegar_txt = t
         zx, zy = self.zegar_xy
         c = np.zeros_like(self.zegar["cel"])
-        self._wstaw(c, "godz", t, zx + 1, szer_zegara() - 2, "center")
+        tt = K.tekst(t, 5, gruby=True)
+        c[1:1 + K.WYS, zx + 1:zx + 1 + tt.shape[1]] = tt
         self.zegar["cel"] = c
         if od_razu:
             self.akt[zy:zy + WYS_W] = (self.akt[zy:zy + WYS_W] & ~self.zegar_maska) | c

@@ -109,8 +109,8 @@ wyboru w pasku okna, tam też liczba wierszy, wierszy na moduł, liczba modułó
 - **LED** – jednolita matryca bez widocznych styków modułów; odjazdy na niebieskim, przyjazdy na zielonym,
   wiersze naprzemiennie jaśniejsze i ciemniejsze.
 - **FlipDot** – tablica z obrotowych kropek (wzór: Gdańsk, Kraków Główny): kolumny godzina / stacja / przez /
-  pociąg i peron, kropkowy zegar, nadruk na obudowie. Kolumny mają różne czcionki pikselowe
-  (`kropki_czcionki.py`, z arkusza Pixel Bydgoszcz 16).
+  pociąg i peron, kropkowy zegar, nadruk na obudowie. Czcionka kropkowa 5×7 z polskimi znakami:
+  godzina i stacja pogrubione, „przez” i pociąg zwykłe.
   Zmiana treści idzie falą od lewej do prawej, najwyżej 4 wiersze naraz. Odjazdy żółtozielone, przyjazdy białe;
   opóźnienie w kolumnie „przez” („OPÓŹN. 50 minut”). F11 lub
 dwuklik – pełny ekran, Esc – wyjście. Można otworzyć kilka okien (np. odjazdy i przyjazdy na dwóch

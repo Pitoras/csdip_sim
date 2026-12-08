@@ -663,26 +663,13 @@ class TablicaLCD1W(Bazowa):
 # ======================================================================== LED-Matrix (czerwone diody)
 
 class TablicaLedMatrix(Bazowa):
-    """Starszy wskaźnik krawędziowy z czerwonej matrycy diod (Kraków Główny). Osobne pola tekstowe
-    (osobne moduły matrycy) z różnymi czcionkami z arkusza Pixel Bydgoszcz:
-      • 1. wiersz: godzina │ stacja docelowa │ kategoria – czcionka średnia (wyższa),
-      • 2. wiersz: stacje pośrednie (przewijane, gdy długie) – czcionka gruba, niższa,
-      • 3. wiersz: nadruk „Opóźniony” │ minuty │ nadruk „min” │ … │ przewidywana godzina."""
-    KOL = 224
+    """Starszy wskaźnik krawędziowy z czerwonej matrycy diod (Kraków Główny): trzy wiersze –
+    godzina, stacja docelowa i kategoria w osobnych polach, grubszą czcionką z arkusza Pixel Bydgoszcz;
+    stacje pośrednie (przewijane) i „Opóźniony … min” z nadrukiem na szybie i przewidywaną godziną –
+    czcionką kropkową 5×7."""
+    KOL, WIER = 168, 39
+    Y2, Y3 = 14, 28                                  # drugi i trzeci wiersz (pierwszy: pola 0–11)
     CZERWONY = (255, 34, 74)
-
-    def _uklad(self):
-        import kropki as K
-        sr, gr = K.Czcionka("srednia"), K.Czcionka("gruba")
-        g = sr.szerokosc("00:00") + 2
-        kat = sr.szerokosc("TLK") + 2
-        y2 = sr.wys + 2
-        y3 = y2 + gr.wys + 3
-        op = sr.szerokosc("000") + 2
-        pola = {"godz": (0, 0, g, sr.wys, sr), "cel": (g + 3, 0, self.KOL - g - kat - 6, sr.wys, sr),
-                "kat": (self.KOL - kat, 0, kat, sr.wys, sr), "przez": (0, y2, self.KOL, gr.wys, gr),
-                "opozn": (66, y3, op, sr.wys, sr), "prog": (self.KOL - g, y3, g, sr.wys, sr)}
-        return pola, y3 + sr.wys
 
     def zbuduj(self, w, h):
         import kropki
@@ -691,23 +678,26 @@ class TablicaLedMatrix(Bazowa):
         cv.delete("all")
         cv.configure(bg="#0e0f12")
         self.R = kropki.Renderer("led", self.CZERWONY, tlo=(8, 6, 6))
-        self.pola, self.WIER = self._uklad()
-        S, ex, ey, _ = self.obudowa(w, h, self.KOL, self.WIER, rama=0.12, pas=0.36, kolor="#1a1a1a",
+        S, ex, ey, _ = self.obudowa(w, h, self.KOL, self.WIER, rama=0.14, pas=0.4, kolor="#1a1a1a",
                                     obrys="#050505", wnetrze="#0b0b0b")
+        # pierwszy wiersz: osobne pola (moduły) – godzina │ kierunek │ kategoria, między nimi obudowa
+        gr = kropki.Czcionka("gruba")
+        self.gr = gr
+        g, kat = gr.szerokosc("00:00") + 2, gr.szerokosc("TLK") + 2
+        self.pola1 = {"godz": (0, g), "cel": (g + 3, self.KOL - g - kat - 6), "kat": (self.KOL - kat, kat)}
+        self.tlo = np.full((self.WIER, self.KOL), kropki.ZGASZONA, np.int8)
+        self.tlo[:gr.wys + 1] = kropki.TLO
+        for x, sz in self.pola1.values():
+            self.tlo[:gr.wys, x:x + sz] = kropki.ZGASZONA
+        self.tlo[gr.wys:self.Y2 - 1] = kropki.TLO
         self.S = S
+        self.ex, self.ey = ex, ey
         self.item = cv.create_image(int(ex), int(ey), anchor="nw")
         ff = T.rodzina_tk(cv, "Arial", "Liberation Sans", "DejaVu Sans")
-        x, y, wp, hp, _ = self.pola["opozn"]
-        yc = ey + (y + hp / 2) * S
-        cv.create_text(ex + 2 * S, yc, text="Opóźniony", anchor="w", fill="#f4f4f4",
-                       font=(ff, -max(6, int(S * 9)), "bold"), tags="nadruk")
-        cv.create_text(ex + (x + wp + 4) * S, yc, text="min", anchor="w", fill="#f4f4f4",
-                       font=(ff, -max(6, int(S * 8))), tags="nadruk")
-        # siatka: pola tekstowe to osobne moduły, między nimi obudowa
-        K = kropki
-        self.tlo = np.full((self.WIER, self.KOL), K.TLO, np.int8)
-        for (px, py, pw, ph, _) in self.pola.values():
-            self.tlo[py:py + ph, px:px + pw] = K.ZGASZONA
+        f = (ff, -max(6, int(S * 7)))
+        y3 = ey + (self.Y3 + 5.5) * S
+        cv.create_text(ex + 21 * S, y3, text="Opóźniony", fill="#f4f4f4", font=f + ("bold",), tags="nadruk")
+        cv.create_text(ex + 83 * S, y3, text="min", fill="#f4f4f4", font=f, tags="nadruk")
         self.foto = None
         self._p = None
         self.odswiez(0)
@@ -716,31 +706,37 @@ class TablicaLedMatrix(Bazowa):
         K = self.K
         st = self.tlo.copy()
 
-        def pole(k, txt, wyr="left", przewijaj=False):
-            x, y, w, h, c = self.pola[k]
-            if przewijaj and c.szerokosc(txt) > w:
-                t = c.tekst(txt + "      ")
-                okres = t.shape[1]
-                t = np.roll(np.hstack([t, t]), -(int(p) % okres), axis=1)[:, :w]
-            else:
-                t = c.tekst(c.dopasuj(txt, w, T.SKROTY), w, wyr)
-            obszar = st[y:y + h, x:x + w]
-            obszar[t[:, :w]] = K.ZAPALONA
+        def wstaw(t, x, y, w=None):
+            t = t[:, :w] if w is not None else t
+            h, ww = t.shape
+            ww = min(ww, self.KOL - x)
+            st[y:y + h, x:x + ww][t[:, :ww]] = K.ZAPALONA
         pp = self.pociagi()
         if pp:
             r = pp[0]
-            pole("godz", r.get("godz", ""))
-            pole("cel", (r.get("cel") or "").upper())
-            pole("kat", (r.get("kat") or "").upper()[:3], "right")
-            dr = "POCIĄG KOŃCZY BIEG" if r.get("koncowa") else ", ".join(x.upper() for x in (r.get("przez") or []))
-            pole("przez", dr, przewijaj=True)
+            gr = self.gr
+            for k, txt, wyr in (("godz", r.get("godz", ""), "left"), ("cel", (r.get("cel") or "").upper(), "left"),
+                                ("kat", (r.get("kat") or "").upper()[:3], "right")):
+                x, sz = self.pola1[k]
+                wstaw(gr.tekst(gr.dopasuj(txt, sz - 2, T.SKROTY), sz - 2, wyr), x + 1, 0)
+            if r.get("koncowa"):
+                dr = "POCIĄG KOŃCZY BIEG"
+            else:
+                dr = ", ".join(x.upper() for x in (r.get("przez") or []))
+            t = K.tekst(dr)
+            if t.shape[1] > self.KOL:
+                okres = t.shape[1] + 30
+                t = np.hstack([t, np.zeros((K.WYS, 30), bool)])
+                t = np.roll(np.hstack([t, t]), -(int(p) % okres), axis=1)[:, :self.KOL]
+            wstaw(t, 0, self.Y2, self.KOL)
             op = int(r.get("opozn") or 0)
             if op:
-                pole("opozn", str(min(999, op)), "right")
+                wstaw(K.tekst(str(min(999, op)), 3, "right"), 50, self.Y3)
+                g = r.get("godz") or ""
                 try:
-                    hh, mm = (int(x) for x in (r.get("godz") or "").split(":"))
+                    hh, mm = (int(x) for x in g.split(":"))
                     m = hh * 60 + mm + op
-                    pole("prog", f"{m // 60 % 24:02d}:{m % 60:02d}", "right")
+                    wstaw(K.tekst(f"{m // 60 % 24:02d}:{m % 60:02d}", 5), self.KOL - 30, self.Y3)
                 except ValueError:
                     pass
         return st
