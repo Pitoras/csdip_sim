@@ -185,6 +185,23 @@ def _klucz_peronu(x):
     return (int(m.group()) if m else 9999, str(x))
 
 
+def wszystkie_perony(tablica):
+    """Wszystkie perony i tory stacji z całego wczytanego rozkładu (wszystkie dni, także przejazdy
+    i pociągi techniczne z podanym torem) – nie tylko te, przy których zaraz coś stanie.
+    Liczone raz na wczytany rozkład."""
+    pam = tablica.__dict__.get("_perony")
+    if pam and pam[0] == len(tablica.postoje):
+        return {k: set(v) for k, v in pam[1].items()}
+    perony = {}
+    for p in tablica.postoje.values():
+        for per, tor in ((p.peron_p, p.tor_p), (p.peron_o, p.tor_o)):
+            per = _peron(per)
+            if per:
+                perony.setdefault(per, set()).add(str(tor or ""))
+    tablica.__dict__["_perony"] = (len(tablica.postoje), perony)
+    return {k: set(v) for k, v in perony.items()}
+
+
 def peronowe(tablica, cfg, teraz=None):
     """Pociągi, które właśnie wjeżdżają albo stoją przy peronach, i lista peronów z torami.
     Wjeżdża: od chwili zapowiedzi wjazdu (auto_wjazd_min przed rzeczywistym przyjazdem) do przyjazdu;
@@ -200,15 +217,14 @@ def peronowe(tablica, cfg, teraz=None):
     pocz = timedelta(minutes=int(cfg.get("auto_poczatkowa_min", 10) or 10))
     wzorce = [w.strip() for w in str(cfg.get("wazne_stacje", "")).split(",")]
     krok = int(cfg.get("krok_opoznienia", 5) or 5)
-    perony, out, nastepne = {}, [], {}
+    out, nastepne = [], {}
+    perony = wszystkie_perony(tablica)
     for p in tablica.okno(teraz - timedelta(hours=6), teraz + timedelta(hours=6)):
         if p.techniczny or p.przejazd:
             continue
         koncowa = p.rola == "koncowa"
         per = _peron((p.peron_p if koncowa else p.peron_o) or p.peron_p or p.peron_o)
         tor = str((p.tor_p if koncowa else p.tor_o) or p.tor_p or p.tor_o or "")
-        if per:
-            perony.setdefault(per, set()).add(tor)
         if p.odwolany:
             continue
         rp, ro = p.rzecz_przyj(), p.rzecz_odj()
