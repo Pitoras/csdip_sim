@@ -51,6 +51,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Klapki: zawiasy tylko na dużych klapkach i znacznie mniejsze – nie nachodzą już na litery.
 
 ### Poprawki
+- Po zmianie (wczytaniu) stacji tablice peronowe i automat od razu ufają pierwszej odpowiedzi realizacji – treść pojawia się natychmiast, bez czekania na kolejne odświeżenie.
 - Wyłączenie AUTOMATU (albo zamknięcie okna na żywo) czyści z kolejki zapowiedzi automatu i ucisza tę, która właśnie leci; ręczne zapowiedzi zostają.
 - Tablice peronowe: lista peronów i torów do wyboru obejmuje wszystkie perony stacji z całego wczytanego rozkładu, a nie tylko te, przy których w najbliższych godzinach stanie pociąg.
 - Tablice peronowe i zapowiedź wjazdu potwierdzane dwiema odpowiedziami API: pociąg pojawia się na tablicy

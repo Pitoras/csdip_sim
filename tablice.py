@@ -256,11 +256,11 @@ def peronowe(tablica, cfg, teraz=None):
             tablica.wymus(kl, False, opis)
             continue
         if not tablica.stabilny(kl, od <= teraz, (okp[0] <= teraz) if okp else None, opis,
-                                bez_api=p.odp_api == 0):
+                                bez_api=p.odp_api < 2):
             continue
         if p.rola != "poczatkowa":
             etap = "stoi" if tablica.stabilny(kl + ("stoi",), teraz >= rp, (teraz >= okp[2]) if okp else None,
-                                              "etap stoi " + opis, bez_api=p.odp_api == 0) else "wjeżdża"
+                                              "etap stoi " + opis, bez_api=p.odp_api < 2) else "wjeżdża"
         plan = p.przyj if koncowa else p.odj
         op = S.zaokraglij_opoznienie(int((p.op_p if koncowa else p.op_odj()) or 0), krok)
         przez = _przez(p, wstecz=True) if koncowa else _przez(p)

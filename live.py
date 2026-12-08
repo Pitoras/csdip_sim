@@ -495,7 +495,8 @@ class Tablica:
         zostaje dotychczasowy. Nie czeka na kolejne odświeżenie: jeśli dwie ostatnie odpowiedzi zgadzają
         się co do opóźnienia, okno otwiera się od razu w swojej chwili.
         pop_war=None (pociąg nie ma jeszcze dwóch odpowiedzi): bez_api=True – liczy się bieżący stan
-        (pociąg w ogóle bez realizacji), inaczej czekamy na drugą odpowiedź."""
+        (pociąg bez realizacji albo pierwsza odpowiedź po wczytaniu stacji – ją uznajemy za pewną),
+        inaczej czekamy na drugą odpowiedź."""
         pam = self.__dict__.setdefault("_stabilne", {})
         st = pam.setdefault(klucz, {"stan": False, "czeka": None})
         if pop_war is None:
@@ -750,7 +751,7 @@ class Planer:
             opis = "Wjazd (stacja początkowa)" if rola == "poczatkowa" else \
                 "Wjazd" + (" (koniec biegu)" if rola == "koncowa" else "")
             if tablica.stabilny(k + ("wjazd",), w_oknie, okno_wjazdu(pp)[1] if pp else None,
-                                f"zapowiedź wjazdu {p.opis_dz()}", bez_api=p.odp_api == 0) and w_oknie:
+                                f"zapowiedź wjazdu {p.opis_dz()}", bez_api=p.odp_api < 2) and w_oknie:
                 dodaj(k + ("wjazd",), typ_dla(p, "wjazd", prog), p, teraz, opis)
             if rola == "koncowa" or p.tylko_wysiadanie:      # §3 ust. 10 pkt 3: na końcowej tylko wjazd
                 continue
