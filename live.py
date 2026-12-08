@@ -174,6 +174,9 @@ class Postoj:
     typ_postoju: str = ""
     op_p: int = None            # opóźnienie przyjazdu [min]
     op_o: int = None            # opóźnienie odjazdu
+    op_p_pop: int = None        # opóźnienia z POPRZEDNIEJ odpowiedzi realizacji (potwierdzanie stanów)
+    op_o_pop: int = None
+    odp_api: int = 0            # ile odpowiedzi realizacji dotyczyło tego pociągu (0, 1, 2+)
     status: str = ""            # S/P/C/X/Q
     odwolany: bool = False
     skr_od: str = ""
@@ -266,6 +269,14 @@ class Postoj:
         """Pociąg jest już na stacji (minął rzeczywisty przyjazd) – nie zapowiadamy już jego przyjazdu."""
         rp = self.rzecz_przyj()
         return self.rola != "poczatkowa" and rp is not None and rp <= teraz
+
+    def poprzedni(self):
+        """Ten sam pociąg z opóźnieniami z poprzedniej odpowiedzi API – albo None, gdy jeszcze jej nie było
+        (pociąg bez danych realizacji: None też, wtedy liczy się tylko bieżący stan)."""
+        if self.odp_api < 2:
+            return None
+        from dataclasses import replace
+        return replace(self, op_p=self.op_p_pop, op_o=self.op_o_pop)
 
     def opis_dz(self):
         """Krótki opis pociągu do dziennika: numer, relacja, plan i czasy rzeczywiste na naszej stacji."""
@@ -438,6 +449,8 @@ class Tablica:
                 continue
             n += 1
             stare = (p.op_p, p.op_o, p.status)
+            p.op_p_pop, p.op_o_pop = p.op_p, p.op_o
+            p.odp_api += 1
             p.status = t.get("trainStatus") or ""
             st = sorted(t.get("stations", []), key=lambda s: (s.get("plannedSequenceNumber") or 0))
             moje = [s for s in st if int(s.get("stationId", -1)) == self.sid]
@@ -475,37 +488,39 @@ class Tablica:
         dziennik(f"API  odpowiedź #{self.wersja}: realizacja dla {n} pociągów")
         self.log(f"Realizacja: dane dla {n} pociągów")
 
-    def stabilny(self, klucz, warunek, teraz, limit_s=180, opis=None):
-        """Stan potwierdzony dwiema odpowiedziami API: zmienia się dopiero wtedy, gdy nowy warunek
-        (np. „pociąg wjeżdża”) wyjdzie w dwóch kolejnych odczytach realizacji. Pojedyncza odpowiedź z innym
-        opóźnieniem niczego nie przełącza. Bez odczytów realizacji (tylko rozkład) – od razu; gdy nowa
-        odpowiedź nie przychodzi (odświeżanie wyłączone), po limit_s sekundach."""
+    def stabilny(self, klucz, teraz_war, pop_war, opis=None, bez_api=False):
+        """Stan potwierdzony dwiema kolejnymi odpowiedziami API. teraz_war – warunek (np. „pociąg w oknie
+        wjazdu”) policzony z bieżących opóźnień, pop_war – ten sam warunek z opóźnień z poprzedniej
+        odpowiedzi. Stan zmienia się, gdy OBA są zgodne; gdy się różnią (opóźnienie właśnie skoczyło),
+        zostaje dotychczasowy. Nie czeka na kolejne odświeżenie: jeśli dwie ostatnie odpowiedzi zgadzają
+        się co do opóźnienia, okno otwiera się od razu w swojej chwili.
+        pop_war=None (pociąg nie ma jeszcze dwóch odpowiedzi): bez_api=True – liczy się bieżący stan
+        (pociąg w ogóle bez realizacji), inaczej czekamy na drugą odpowiedź."""
         pam = self.__dict__.setdefault("_stabilne", {})
-        st = pam.get(klucz)
-        if st is None:
-            st = pam[klucz] = {"stan": False, "wersje": set(), "od": None}
-        if bool(warunek) == st["stan"]:
-            if st["wersje"] and opis:
-                dziennik(f"POTW {opis}: cofnięte przed potwierdzeniem (zostaje {'TAK' if st['stan'] else 'NIE'})")
-            st["wersje"], st["od"] = set(), None
+        st = pam.setdefault(klucz, {"stan": False, "czeka": None})
+        if pop_war is None:
+            cel = bool(teraz_war) if (bez_api or self.ostatnie_ops is None) else None
+        elif bool(teraz_war) == bool(pop_war):
+            cel = bool(teraz_war)
+        else:
+            cel = None
+        if cel is None:
+            if bool(teraz_war) != st["stan"] and st["czeka"] != self.wersja and opis:
+                dziennik(f"POTW {opis}: {'TAK' if teraz_war else 'NIE'} w odpowiedzi #{self.wersja}, "
+                         f"czeka na potwierdzenie")
+                st["czeka"] = self.wersja
             return st["stan"]
-        if opis and self.wersja not in st["wersje"]:
-            dziennik(f"POTW {opis}: {'TAK' if warunek else 'NIE'} w odpowiedzi #{self.wersja} "
-                     f"({len(st['wersje']) + 1}/2)")
-        st["wersje"].add(self.wersja)
-        st["od"] = st["od"] or teraz
-        if self.ostatnie_ops is None or len(st["wersje"]) >= 2 or (teraz - st["od"]).total_seconds() >= limit_s:
-            st["stan"], st["wersje"], st["od"] = bool(warunek), set(), None
-            if opis:
-                dziennik(f"POTW {opis}: → {'TAK' if st['stan'] else 'NIE'}")
-        return st["stan"]
+        if cel != st["stan"] and opis:
+            dziennik(f"POTW {opis}: → {'TAK' if cel else 'NIE'}")
+        st["stan"], st["czeka"] = cel, None
+        return cel
 
     def wymus(self, klucz, stan, opis=None):
         """Ustawia stan od razu (np. pociąg odjechał – zdejmujemy bez czekania na drugą odpowiedź)."""
         pam = self.__dict__.setdefault("_stabilne", {})
         if klucz in pam and pam[klucz]["stan"] != bool(stan) and opis:
             dziennik(f"POTW {opis}: → {'TAK' if stan else 'NIE'} (od razu)")
-        pam[klucz] = {"stan": bool(stan), "wersje": set(), "od": None}
+        pam[klucz] = {"stan": bool(stan), "czeka": None}
 
     def okno(self, od: datetime, do: datetime):
         out = [p for p in self.postoje.values() if p.czas_ref and od <= p.czas_ref <= do]
@@ -722,18 +737,20 @@ class Planer:
             # --- wjazd (§3 ust. 15 pkt 1)
             # zapowiedź wjazdu dopiero, gdy dwie kolejne odpowiedzi API potwierdzą, że pociąg jest w oknie
             # wjazdu (pojedyncza zmiana opóźnienia nie wywoła zapowiedzi „za wcześnie”)
-            limit = 1.5 * max(60, self._c("odswiezanie_s", 120))
-            if rola == "poczatkowa":
-                t_odj = p.rzecz_odj()
-                t_wj = t_odj - self._c("auto_poczatkowa_min", 10) * m
-                w_oknie = t_wj <= teraz < t_odj
-                opis = "Wjazd (stacja początkowa)"
-            else:
-                t_wj = p.rzecz_przyj() - self._c("auto_wjazd_min", 3) * m
-                w_oknie = t_wj <= teraz < p.rzecz_przyj()
-                opis = "Wjazd" + (" (koniec biegu)" if rola == "koncowa" else "")
-            if tablica.stabilny(k + ("wjazd",), w_oknie, teraz, limit,
-                                f"zapowiedź wjazdu {p.opis_dz()}") and w_oknie:
+            def okno_wjazdu(q):
+                if q.rola == "poczatkowa":
+                    t_k = q.rzecz_odj()
+                    t_p = t_k - self._c("auto_poczatkowa_min", 10) * m
+                else:
+                    t_k = q.rzecz_przyj()
+                    t_p = t_k - self._c("auto_wjazd_min", 3) * m
+                return t_p, t_p <= teraz < t_k
+            t_wj, w_oknie = okno_wjazdu(p)
+            pp = p.poprzedni()
+            opis = "Wjazd (stacja początkowa)" if rola == "poczatkowa" else \
+                "Wjazd" + (" (koniec biegu)" if rola == "koncowa" else "")
+            if tablica.stabilny(k + ("wjazd",), w_oknie, okno_wjazdu(pp)[1] if pp else None,
+                                f"zapowiedź wjazdu {p.opis_dz()}", bez_api=p.odp_api == 0) and w_oknie:
                 dodaj(k + ("wjazd",), typ_dla(p, "wjazd", prog), p, teraz, opis)
             if rola == "koncowa" or p.tylko_wysiadanie:      # §3 ust. 10 pkt 3: na końcowej tylko wjazd
                 continue

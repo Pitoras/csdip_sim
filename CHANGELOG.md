@@ -47,9 +47,12 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 
 ### Poprawki
 - Tablice peronowe i zapowiedź wjazdu potwierdzane dwiema odpowiedziami API: pociąg pojawia się na tablicy
-  (a automat zapowiada wjazd) dopiero, gdy dwa kolejne odczyty realizacji pokażą, że jest w oknie wjazdu;
-  tak samo znika przed czasem i zmienia etap „wjeżdża” → „stoi”. Po odjeździe znika od razu. Bez odczytów
-  realizacji – od razu, przy wyłączonym odświeżaniu – po 1,5 × odstępie odświeżania.
+  (a automat zapowiada wjazd), gdy dwie ostatnie odpowiedzi realizacji zgodnie wskazują, że jest w oknie
+  wjazdu; tak samo znika przed czasem i zmienia etap „wjeżdża” → „stoi”. Gdy opóźnienie jest stabilne –
+  bez czekania na kolejne odświeżenie; pojedynczy skok opóźnienia niczego nie przełącza. Po odjeździe
+  znika od razu.
+- Tablice odjazdów/przyjazdów: pociąg znika w chwili rzeczywistego odjazdu (przyjazdu), razem z tablicą
+  peronową – bez dodatkowej minuty.
 - Brak liczby opóźnienia w kolejnej odpowiedzi API nie kasuje już znanego opóźnienia pociągu.
 - Skróty nazw stacji zamieniają całe wyrazy ze wszystkimi końcówkami: „Wielkopolskie” → „Wlkp.” (nie
   „WLKP.E”), także Mazowiecka/ie, Główna/e, Wschodnie itd.; wielkość liter skrótu jak w nazwie.

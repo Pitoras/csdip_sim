@@ -97,8 +97,9 @@ def wiersze(tablica, cfg, typ="odjazdy", teraz=None, ile=24):
             cel = p.skr_od or p.ze
             przez = _przez(p, wstecz=True)
             peron, tor = p.peron_p or p.peron_o, p.tor_p or p.tor_o
-        # znika po odjeździe (rzeczywistym), odwołane po planowym
-        if (rzecz if not p.odwolany else plan) < teraz - timedelta(minutes=1):
+        # znika w chwili rzeczywistego odjazdu / przyjazdu (tak samo jak z tablic peronowych),
+        # odwołane – o planowej godzinie
+        if (rzecz if not p.odwolany else plan) <= teraz:
             continue
         widoczne[p.klucz] = p
         # na tablicy – jak w zapowiedziach: w górę do pełnych 5 min (krok z ustawień)
@@ -191,7 +192,7 @@ def peronowe(tablica, cfg, teraz=None):
     (auto_poczatkowa_min przed odjazdem); kończący bieg – jeszcze 3 min po przyjeździe.
 
     Potwierdzenie: pociąg pojawia się (i znika przed końcem okna, np. gdy opóźnienie wzrosło) dopiero, gdy
-    dwie kolejne odpowiedzi API to potwierdzą – Tablica.stabilny(). Etap „wjeżdża” / „stoi” tak samo.
+    dwie ostatnie odpowiedzi API zgodnie to wskazują – Tablica.stabilny(). Etap „wjeżdża” / „stoi” tak samo.
     Po końcu okna (odjazd, 3 min po przyjeździe końcowym) znika od razu. Pamięć jest wspólna dla wszystkich
     tablic i automatu zapowiedzi tej stacji (trzymana przy obiekcie rozkładu)."""
     teraz = teraz or datetime.now()
@@ -200,7 +201,6 @@ def peronowe(tablica, cfg, teraz=None):
     wzorce = [w.strip() for w in str(cfg.get("wazne_stacje", "")).split(",")]
     krok = int(cfg.get("krok_opoznienia", 5) or 5)
     perony, out, nastepne = {}, [], {}
-    limit = 1.5 * max(60, int(cfg.get("odswiezanie_s", 120) or 120))
     for p in tablica.okno(teraz - timedelta(hours=6), teraz + timedelta(hours=6)):
         if p.techniczny or p.przejazd:
             continue
@@ -219,30 +219,32 @@ def peronowe(tablica, cfg, teraz=None):
                 "godz": p.odj.strftime("%H:%M") if p.odj else "", "opozn": opn, "kat": p.kategoria,
                 "numer": p.numer, "nazwa": p.nazwa, "przew": p.przewoznik, "cel": p.skr_do or p.do,
                 "przez": _przez(p), "tor": tor, "peron": per}))
-        if p.rola == "poczatkowa":
-            if not ro:
-                continue
-            od, do_, etap = ro - pocz, ro, "stoi"
-        elif koncowa:
-            if not rp:
-                continue
-            od, do_ = rp - wj, rp + timedelta(minutes=3)
-            etap = "wjeżdża" if teraz < rp else "stoi"
-        else:
-            if not rp or not ro:
-                continue
-            od, do_ = rp - wj, ro
-            etap = "wjeżdża" if teraz < rp else "stoi"
+        def okno(q):
+            """(od, do, przyjazd) okna pociągu przy peronie albo None."""
+            rp_, ro_ = q.rzecz_przyj(), q.rzecz_odj()
+            if q.rola == "poczatkowa":
+                return (ro_ - pocz, ro_, ro_) if ro_ else None
+            if koncowa:
+                return (rp_ - wj, rp_ + timedelta(minutes=3), rp_) if rp_ else None
+            return (rp_ - wj, ro_, rp_) if rp_ and ro_ else None
+        ok = okno(p)
+        if not ok:
+            continue
+        od, do_, _ = ok
+        pp = p.poprzedni()
+        okp = okno(pp) if pp else None
+        etap = "stoi"
         kl = ("peron",) + tuple(p.klucz)
         opis = f"peron {p.opis_dz()}"
         if teraz >= do_:                         # odjechał / minął czas po przyjeździe końcowym – od razu
             tablica.wymus(kl, False, opis)
             continue
-        if not tablica.stabilny(kl, od <= teraz, teraz, limit, opis):
+        if not tablica.stabilny(kl, od <= teraz, (okp[0] <= teraz) if okp else None, opis,
+                                bez_api=p.odp_api == 0):
             continue
         if p.rola != "poczatkowa":
-            etap = "stoi" if tablica.stabilny(kl + ("stoi",), teraz >= rp, teraz, limit,
-                                              "etap stoi " + opis) else "wjeżdża"
+            etap = "stoi" if tablica.stabilny(kl + ("stoi",), teraz >= rp, (teraz >= okp[2]) if okp else None,
+                                              "etap stoi " + opis, bez_api=p.odp_api == 0) else "wjeżdża"
         plan = p.przyj if koncowa else p.odj
         op = S.zaokraglij_opoznienie(int((p.op_p if koncowa else p.op_odj()) or 0), krok)
         przez = _przez(p, wstecz=True) if koncowa else _przez(p)
