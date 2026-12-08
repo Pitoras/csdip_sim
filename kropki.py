@@ -168,6 +168,90 @@ def tekst(txt, znakow=None, wyr="left"):
     return out
 
 
+# ======================================================================== czcionki z arkusza
+
+_BEZ_OGONKOW = str.maketrans("ĄĆĘŁŃÓŚŹŻąćęłńóśźżÄÖÜäöü", "ACELNOSZZacelnoszzAOUaou")
+
+
+class Czcionka:
+    """Proporcjonalna czcionka pikselowa z arkusza (kropki_czcionki.py): „wysoka”, „waska”, „srednia”,
+    „gruba”. Wiersze przycięte do tego, co faktycznie zajmują znaki (wys, z linią bazową w tym samym
+    miejscu dla wszystkich znaków). Między znakami 1 kolumna odstępu."""
+    _pamiec = {}
+
+    def __new__(cls, nazwa):
+        c = cls._pamiec.get(nazwa)
+        if c is None:
+            c = super().__new__(cls)
+            c._zaladuj(nazwa)
+            cls._pamiec[nazwa] = c
+        return c
+
+    def _zaladuj(self, nazwa):
+        from kropki_czcionki import CZCIONKI
+        self.nazwa = nazwa
+        surowe = {}
+        for ch, g in CZCIONKI[nazwa].items():
+            w = g[0]
+            surowe[ch] = np.array([[(r >> (w - 1 - x)) & 1 for x in range(w)] for r in g[1:]], bool)
+        uzyte = np.any([m.any(1) for m in surowe.values()], axis=0)
+        rz = np.where(uzyte)[0]
+        self.g0, self.g1 = int(rz.min()), int(rz.max()) + 1
+        self.wys = self.g1 - self.g0
+        self.znaki = {ch: m[self.g0:self.g1] for ch, m in surowe.items()}
+        n = self.znaki.get("n")
+        self.spacja = max(2, (n.shape[1] if n is not None else 4) - 1)
+
+    def znak(self, c):
+        m = self.znaki.get(c)
+        if m is None:
+            m = self.znaki.get(c.translate(_BEZ_OGONKOW)) if c != c.translate(_BEZ_OGONKOW) else None
+            if m is None and c.upper() != c:
+                m = self.znaki.get(c.upper())
+            if m is None and c.lower() != c:
+                m = self.znaki.get(c.lower())
+            if m is None:
+                m = self.znaki.get("?")
+        return m
+
+    def szerokosc(self, txt):
+        txt = normalizuj(txt)
+        if not txt:
+            return 0
+        return sum(self.spacja if c == " " else self.znak(c).shape[1] for c in txt) + len(txt) - 1
+
+    def tekst(self, txt, szer=None, wyr="left"):
+        """Tekst jako tablica kropek (wys × szerokość tekstu albo `szer`, z wyrównaniem)."""
+        txt = normalizuj(txt)
+        kaw = []
+        for i, c in enumerate(txt):
+            m = np.zeros((self.wys, self.spacja), bool) if c == " " else self.znak(c)
+            kaw.append(m)
+            if i < len(txt) - 1:
+                kaw.append(np.zeros((self.wys, 1), bool))
+        t = np.hstack(kaw) if kaw else np.zeros((self.wys, 0), bool)
+        if szer is None:
+            return t
+        out = np.zeros((self.wys, szer), bool)
+        w = min(szer, t.shape[1])
+        x = (szer - w) // 2 if wyr == "center" else (szer - w if wyr == "right" else 0)
+        out[:, x:x + w] = t[:, :w]
+        return out
+
+    def dopasuj(self, txt, szer, skroty=()):
+        """Tekst skracany (wg listy zamian), aż zmieści się w `szer` kropkach."""
+        txt = normalizuj(txt)
+        if self.szerokosc(txt) <= szer:
+            return txt
+        for a, b in skroty:
+            txt = txt.replace(a, b)
+            if self.szerokosc(txt) <= szer:
+                return txt
+        while txt and self.szerokosc(txt) > szer:
+            txt = txt[:-1]
+        return txt.rstrip()
+
+
 # ======================================================================== renderer
 
 TLO, ZGASZONA, ZAPALONA, OBROT = 0, 1, 2, 3          # stany kropek w siatce

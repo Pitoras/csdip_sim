@@ -14,7 +14,7 @@ a = Analysis(
     ["CSDIP Sim.pyw"],
     pathex=["."],
     datas=[("web", "web"), ("LICENSE", "."), ("CHANGELOG.md", ".")],
-    hiddenimports=ukryte + ["PIL._tkinter_finder", "flipdot", "kropki", "peronowe", "szachownica", "generator_fraz"],
+    hiddenimports=ukryte + ["PIL._tkinter_finder", "flipdot", "kropki", "kropki_czcionki", "peronowe", "szachownica", "generator_fraz"],
     excludes=["matplotlib", "pandas", "scipy", "IPython", "pytest"],
     noarchive=False,
 )

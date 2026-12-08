@@ -14,6 +14,10 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
   fala zmiany treści od lewej do prawej (najwyżej 4 wiersze naraz), kropkowy zegar, odjazdy żółtozielone,
   przyjazdy białe.
 - Tablice peronowe **LCD 1W** (jednowierszowa, z zegarem analogowym) i **Led-Matrix** (czerwone diody).
+- Czcionki pikselowe z arkusza „Pixel Bydgoszcz 16” (wysoka, wąska, średnia, gruba – z polskimi znakami):
+  FlipDot ma różne czcionki w kolumnach (godzina, stacja i peron – wysoka, „przez” – gruba, kategoria –
+  średnia), Led-Matrix ma osobne pola tekstowe (godzina, stacja, kategoria, stacje pośrednie, minuty
+  opóźnienia, przewidywana godzina) z różnymi czcionkami. Za długie nazwy skracane do szerokości pola.
 - Na obudowie każdej tablicy peronowej numer peronu i toru („peron 1 / platform”, „tor 11 / track”).
 - Szachownica: pole **zegar** (klapkowy Pragotron albo analogowy) i przenoszenie tablic – przeciąganiem
   myszą albo strzałkami w okienku pola.
