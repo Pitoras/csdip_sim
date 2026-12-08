@@ -407,8 +407,8 @@ class Renderer:
     def obraz(self, stan, S, dokladnie=False):
         """stan: tablica int (wiersze × kolumny) → PIL.Image wielkości kolumny·S × wiersze·S.
         Skala ułamkowa: bez `dokladnie` – zaokrąglona w dół (szybko), z `dokladnie` – przeskalowana."""
-        if dokladnie and abs(S - round(S)) > 1e-3 and S > 2:
-            im = self.obraz(stan, math.ceil(S))
+        if dokladnie and (abs(S - round(S)) > 1e-3 or S < 2):
+            im = self.obraz(stan, max(2, math.ceil(S)))
             return im.resize((max(1, round(stan.shape[1] * S)), max(1, round(stan.shape[0] * S))), Image.BOX)
         S = max(2, int(S))
         k = self.kafle(S)

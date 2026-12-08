@@ -33,6 +33,8 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Klapki: zawiasy tylko na dużych klapkach i znacznie mniejsze – nie nachodzą już na litery.
 
 ### Poprawki
+- Led-Matrix i FlipDot w małym polu (np. szachownica) nie wychodzą już poza obudowę – przy małej skali
+  obraz matrycy jest dokładnie zmniejszany.
 - Własne nagrania i próbka klapki w dowolnym formacie WAV: oprócz PCM 8/16/24/32 bit także 32- i 64-bitowy
   float (np. eksport z Audacity), A-law/µ-law, WAV wielokanałowy (EXTENSIBLE), RF64 i pliki z blokami
   metadanych (bext, LIST). Wcześniej moduł `wave` Pythona odrzucał wszystko poza całkowitym PCM.

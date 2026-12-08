@@ -78,7 +78,10 @@ class TablicaFlipDot:
             n, n_cel = self.dopasuj(w, h)
         self.n, self.n_cel = n, n_cel
         self.kol, W, H = self.wymiary(n, n_cel)
-        S = max(2, int(min(w / W, h / H)))
+        S = min(w / W, h / H)
+        # duże okno: skala całkowita (ostre kropki); małe pole (np. szachownica) – dokładne zmniejszenie
+        self.dokladnie = S < 2
+        S = S if self.dokladnie else int(S)
         self.S = S
         ox, oy = int((w - W * S) / 2), int((h - H * S) / 2)
         self.ox, self.oy = ox, oy
@@ -228,7 +231,7 @@ class TablicaFlipDot:
         st[pola] = np.where(self.akt[pola], K.ZAPALONA, K.ZGASZONA)
         if obrot is not None:
             st[obrot & pola] = K.OBROT
-        img = self.R.obraz(st, self.S)
+        img = self.R.obraz(st, self.S, dokladnie=self.dokladnie)
         if self.foto is None or self.foto.width() != img.width or self.foto.height() != img.height:
             self.foto = ImageTk.PhotoImage(img)
             self.cv.itemconfigure(self.item, image=self.foto)
