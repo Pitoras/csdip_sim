@@ -356,15 +356,16 @@ def czcionka_pola(nazwa):
 
 # ======================================================================== renderer
 
-TLO, ZGASZONA, ZAPALONA, OBROT = 0, 1, 2, 3          # stany kropek w siatce
+TLO, ZGASZONA, ZAPALONA, OBROT, ZAPALONA2 = 0, 1, 2, 3, 4   # stany kropek; ZAPALONA2 – drugi kolor
 
 
 class Renderer:
     """Siatka stanów (TLO – obudowa między modułami, ZGASZONA, ZAPALONA, OBROT – kropka w trakcie
     obrotu, widziana z boku) → obraz. Kafelki kropek liczone raz dla danej wielkości."""
 
-    def __init__(self, styl, kolor, tlo=(10, 10, 10), zgaszona=None):
+    def __init__(self, styl, kolor, tlo=(10, 10, 10), zgaszona=None, kolor2=None):
         self.styl, self.kolor, self.tlo = styl, tuple(kolor), tuple(tlo)
+        self.kolor2 = tuple(kolor2 or kolor)
         if zgaszona is None:
             zgaszona = (34, 34, 30) if styl == "flip" else tuple(int(v * 0.16) + 6 for v in kolor)
         self.zgaszona = tuple(zgaszona)
@@ -387,7 +388,8 @@ class Renderer:
         kolo, bok = zmniejsz(kolo), zmniejsz(bok)
         tlo = np.array(self.tlo, np.float32)
         siatka = np.array(self.tlo, np.float32) * 1.6 + 6          # tło matrycy (płytka modułu)
-        kafle = np.zeros((4, S, S, 3), np.float32)
+        kafle = np.zeros((5, S, S, 3), np.float32)
+        za2 = np.array(self.kolor2, np.float32)
         kafle[TLO] = tlo
         zg, za = np.array(self.zgaszona, np.float32), np.array(self.kolor, np.float32)
         if self.styl == "flip":
@@ -396,7 +398,9 @@ class Renderer:
             kafle[ZGASZONA] = siatka * (1 - kolo) + zg * kolo
             kafle[ZAPALONA] = siatka * (1 - kolo) + za * cien * kolo
             kafle[OBROT] = siatka * (1 - bok) + (za * 0.45 + zg * 0.55) * bok
+            kafle[ZAPALONA2] = siatka * (1 - kolo) + za2 * cien * kolo
         else:
+            kafle[ZAPALONA2] = siatka * (1 - kolo) + za2 * kolo
             kafle[ZGASZONA] = siatka * (1 - kolo) + zg * kolo
             kafle[ZAPALONA] = siatka * (1 - kolo) + za * kolo
             kafle[OBROT] = kafle[ZAPALONA]

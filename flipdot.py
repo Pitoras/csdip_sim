@@ -1,11 +1,14 @@
 """Tablica odjazdów / przyjazdów FlipDot (wzór: Gdańsk Główny, Kraków Główny – „ODJAZDY POCIĄGÓW”).
 
-Każda kolumna to osobny pas modułów z obrotowymi kropkami: godzina, stacja docelowa / początkowa,
-„przez” (albo „OPÓŹN. 50 minut”, „ODWOŁANY”), pociąg i peron. Napisy nagłówka są nadrukowane na obudowie,
-w prawym górnym rogu kropkowy zegar. Zmiana treści wiersza idzie falą od lewej do prawej (kolumna po
-kolumnie, kropki w trakcie obrotu widać z boku), najwyżej 4 wiersze naraz – reszta czeka w kolejce.
-Odjazdy – kropki żółtozielone, przyjazdy – białe. Czcionka kropkowa 5×7 w dwóch odmianach, jak na
-zdjęciach: godzina, stacja i zegar – pogrubiona (kreski na dwie kropki), „przez” i pociąg – zwykła.
+Każda kolumna to osobna matryca obrotowych kropek, o wysokości dopasowanej do swojej czcionki:
+  • godzina – duże cyfry godzin z dwukropkiem (9 kropek), minuty małą czcionką 5×7 przy górnej krawędzi,
+  • stacja docelowa / początkowa – czcionka stacji (12 kropek z akcentami i ogonkami),
+  • „przez” (albo „OPÓŹN. 50 minut”, „ODWOŁANY”) – czcionka 5×7, matryca 11 kropek (z ogonkami),
+  • pociąg (kategoria) – czcionka 5×7, kropki białe także na tablicy odjazdów,
+  • peron – duże cyfry.
+Napisy nagłówka są nadrukowane na obudowie, w prawym górnym rogu kropkowy zegar. Zmiana treści wiersza
+idzie falą od lewej do prawej (kolumna po kolumnie, kropki w trakcie obrotu widać z boku), najwyżej
+4 wiersze naraz – reszta czeka w kolejce. Odjazdy – kropki żółtozielone, przyjazdy – białe.
 """
 import time
 import tkinter.font as tkfont
@@ -18,19 +21,48 @@ import kropki as K
 import tablice_okno as T
 
 KOLORY = {"odjazdy": (226, 236, 74), "przyjazdy": (240, 240, 230)}
+BIALY = (240, 240, 230)
 TYTULY = {"odjazdy": ("ODJAZDY POCIĄGÓW", "DEPARTURES"), "przyjazdy": ("PRZYJAZDY POCIĄGÓW", "ARRIVALS")}
-WYS_W = K.WYS + 2          # wiersz w module: tekst + margines u góry i u dołu
-ROZSTAW = WYS_W + 1        # wiersze oddzielone linią styku modułów
-PRZERWA = 3                # odstęp między kolumnami modułów
+WYS_W = 13                 # blok wiersza (najwyższa matryca: stacja 12 kropek + 1)
+ROZSTAW = WYS_W + 1
+PRZERWA = 3                # odstęp między matrycami kolumn
 NAGLOWEK = 30              # wysokość nadrukowanego nagłówka (w kropkach)
 BOK, DOL = 4, 3
+# matryce kolumn: przesunięcie od góry bloku wiersza i wysokość (linie wielkich liter w jednej linii)
+MATRYCE = {"godz": (2, 9), "cel": (1, 12), "przez": (0, 11), "poc": (0, 11), "peron": (2, 9)}
+BIALE = ("poc",)
 
 
-GRUBE = {"godz": True, "cel": True, "przez": False, "poc": False}
+def duza():
+    return K.Czcionka("flip_godz")
 
 
-def szer_panelu(znakow, gruby=False):
-    return znakow * (K.KROK + (1 if gruby else 0)) + 1
+def stacji():
+    return K.Czcionka("gruba")
+
+
+def maly(txt):
+    """Tekst czcionką 5×7 w pełnej komórce 11 kropek (akcenty nad literami i ogonki Ą, Ę)."""
+    return K.tekst(txt)
+
+
+def godzina_kropki(g):
+    """„14:05” → duże cyfry godzin, dwukropek, minuty małe przy górnej krawędzi (9 wierszy)."""
+    d = duza()
+    if ":" not in (g or ""):
+        return d.tekst(g or "")
+    hh, mm = g.split(":", 1)
+    a = d.tekst(hh)
+    dw = d.tekst(":")
+    m = K.tekst(mm)[2:9]                               # same wielkie znaki/cyfry: 7 wierszy
+    mm9 = np.zeros((9, m.shape[1]), bool)
+    mm9[:7] = m
+    p = np.zeros((9, 1), bool)
+    return np.hstack([a, p, dw, p, mm9])
+
+
+def szer_godz():
+    return godzina_kropki("00:00").shape[1] + 2
 
 
 class TablicaFlipDot:
@@ -39,21 +71,23 @@ class TablicaFlipDot:
     def __init__(self, okno, cv, typ, u):
         self.okno, self.cv, self.typ, self.u = okno, cv, typ, u
         self.dane = {"wiersze": []}
-        self.R = K.Renderer("flip", KOLORY.get(typ, KOLORY["odjazdy"]), tlo=(12, 12, 12))
+        kol = KOLORY.get(typ, KOLORY["odjazdy"])
+        self.R = K.Renderer("flip", kol, tlo=(12, 12, 12), kolor2=BIALY)
         self.foto = None
         self.item = None
         self.zegar_txt = None
 
-    # --- układ
+    # --- układ (szerokości matryc w kropkach; n_cel – ile mniej więcej znaków stacji)
     def kolumny(self, n_cel):
-        n_przez = max(15, min(20, n_cel - 1))          # „OPÓŹN. 50 minut” musi się zmieścić
-        return [("godz", 5), ("cel", n_cel), ("przez", n_przez), ("poc", 6)]
+        przez = max(maly("OPÓŹN. 120 minut").shape[1] + 2, n_cel * 6)
+        return [("godz", szer_godz()), ("cel", n_cel * 7 + 2), ("przez", przez), ("poc", 4 * K.KROK + 1),
+                ("peron", duza().szerokosc("10") + 2)]
 
     def wymiary(self, n, n_cel):
         x, kol = BOK, {}
-        for k, z in self.kolumny(n_cel):
-            kol[k] = (x, z)
-            x += szer_panelu(z, GRUBE[k]) + PRZERWA
+        for k, sz in self.kolumny(n_cel):
+            kol[k] = (x, sz)
+            x += sz + PRZERWA
         return kol, x - PRZERWA + BOK, NAGLOWEK + n * ROZSTAW + DOL
 
     def dopasuj(self, w, h):
@@ -65,7 +99,7 @@ class TablicaFlipDot:
             n = 3
             S = h / (NAGLOWEK + n * ROZSTAW + DOL)
             _, W0, _ = self.wymiary(n, 0)
-            n_cel = int((w / S - W0) // (2 * K.KROK + 1))   # „przez” rośnie razem z „do stacji”
+            n_cel = int((w / S - W0) // 13)              # „przez” rośnie razem z „do stacji”
         return max(1, min(30, n)), max(10, min(30, n_cel))
 
     def zbuduj(self, w, h):
@@ -85,27 +119,33 @@ class TablicaFlipDot:
         self.S = S
         ox, oy = int((w - W * S) / 2), int((h - H * S) / 2)
         self.ox, self.oy = ox, oy
-        # siatka stanów całej tablicy: tło obudowy, pasy modułów z kropkami
+        # siatka: tło obudowy i matryce kolumn (każda swojej wysokości)
         self.stan = np.full((H, W), K.TLO, np.int8)
+        self.biale = np.zeros((H, W), bool)
+        maska = np.zeros((WYS_W, W), bool)
+        for k, (x, sz) in self.kol.items():
+            dy, hh = MATRYCE[k]
+            maska[dy:dy + hh, x:x + sz] = True
+        self.maska_wiersza = maska
         self.wiersze = []
         for i in range(n):
             y = NAGLOWEK + i * ROZSTAW
-            for k, (x, z) in self.kol.items():
-                self.stan[y:y + WYS_W, x:x + szer_panelu(z, GRUBE[k])] = K.ZGASZONA
-            self.wiersze.append({"y": y, "cel": np.zeros((WYS_W, W), bool), "maska": None, "poz": None})
-        maska = np.zeros((WYS_W, W), bool)
-        for k, (x, z) in self.kol.items():
-            maska[:, x:x + szer_panelu(z, GRUBE[k])] = True
-        self.maska_wiersza = maska
+            self.stan[y:y + WYS_W][maska] = K.ZGASZONA
+            for k in BIALE:
+                x, sz = self.kol[k]
+                dy, hh = MATRYCE[k]
+                if self.typ != "przyjazdy":
+                    self.biale[y + dy:y + dy + hh, x:x + sz] = True
+            self.wiersze.append({"y": y, "cel": np.zeros((WYS_W, W), bool), "poz": None})
         self.akt = np.zeros((H, W), bool)          # aktualne położenie kropek (True = jasna strona)
-        # zegar kropkowy w prawym górnym rogu
-        zw = szer_panelu(5, True)
-        self.zegar_xy = (W - BOK - zw, 3)
+        # zegar kropkowy w prawym górnym rogu (jak godzina w wierszu)
+        zw = szer_godz()
+        self.zegar_xy = (W - BOK - zw, 4)
         zx, zy = self.zegar_xy
-        self.stan[zy:zy + WYS_W, zx:zx + zw] = K.ZGASZONA
+        self.stan[zy:zy + 9, zx:zx + zw] = K.ZGASZONA
         self.zegar = {"y": zy, "cel": np.zeros((WYS_W, W), bool), "poz": None}
         self.zegar_maska = np.zeros((WYS_W, W), bool)
-        self.zegar_maska[:, zx:zx + zw] = True
+        self.zegar_maska[:9, zx:zx + zw] = True
         self.kolejka, self.aktywne = [], []
         self.t_kl = None
         self.item = cv.create_image(ox, oy, anchor="nw")
@@ -138,7 +178,7 @@ class TablicaFlipDot:
         odj = self.typ != "przyjazdy"
         podpisy = {"godz": ("ODJAZD" if odj else "PRZYJAZD", "DEPARTURE" if odj else "ARRIVAL"),
                    "cel": ("DO STACJI" if odj else "ZE STACJI", "TO" if odj else "FROM"),
-                   "przez": ("PRZEZ", "THROUGH"), "poc": ("POCIĄG  PERON", "TRAIN  PLATFORM")}
+                   "przez": ("PRZEZ", "THROUGH"), "poc": ("POCIĄG", "TRAIN"), "peron": ("PERON", "PLATF.")}
         f_p = (ff, -max(6, int(S * 4.2)), "bold")
         f_e = (ff, -max(5, int(S * 3.4)), "italic")
         for k, (pol, ang) in podpisy.items():
@@ -154,33 +194,43 @@ class TablicaFlipDot:
 
     # --- treść
     def _tresc(self, r):
-        """Teksty kolumn wiersza (wielkie litery jak na zdjęciach, „minut” małymi)."""
         if not r:
             return {k: "" for k in self.kol}
-        przez = self.kol["przez"][1]
         op = int(r.get("opozn") or 0)
         if r.get("odwolany"):
             p = "ODWOŁANY"
         elif op > 0:
             p = f"OPÓŹN. {min(999, op)} minut"
-            if len(p) > przez:
-                p = f"OPÓŹN. {min(999, op)} min"
         else:
-            p = T.skroc(T.przez_jedna(r, self.okno).upper(), przez)
-        kat = (r.get("kat") or "").upper()[:4]
-        per = "".join(str(r.get("peron") or "").split())[:2]
-        return {"godz": (r.get("godz") or "")[:5],
-                "cel": T.skroc((r.get("cel") or "").upper(), self.kol["cel"][1]),
-                "przez": p[:przez],
-                "poc": kat.ljust(4) + per.rjust(2)}
+            p = T.przez_jedna(r, self.okno).upper()
+        return {"godz": (r.get("godz") or "")[:5], "cel": (r.get("cel") or "").upper(), "przez": p,
+                "poc": (r.get("kat") or "").upper()[:4], "peron": "".join(str(r.get("peron") or "").split())[:2]}
+
+    def _wstaw(self, out, k, t, wyr="left"):
+        """Bitmapę tekstu do matrycy kolumny (z marginesem 1 kropki, przycięta do szerokości)."""
+        x, sz = self.kol[k]
+        dy, hh = MATRYCE[k]
+        h = min(hh, t.shape[0])
+        w = min(sz - 2, t.shape[1])
+        x0 = sz - 1 - w if wyr == "right" else 1
+        out[dy:dy + h, x + x0:x + x0 + w] = t[:h, :w]
 
     def _bity(self, r):
         W = self.stan.shape[1]
         out = np.zeros((WYS_W, W), bool)
-        for k, txt in self._tresc(r).items():
-            x, z = self.kol[k]
-            t = K.tekst(txt, z, gruby=GRUBE[k])
-            out[1:1 + K.WYS, x + 1:x + 1 + t.shape[1]] = t[:, :szer_panelu(z, GRUBE[k]) - 1]
+        t = self._tresc(r)
+        self._wstaw(out, "godz", godzina_kropki(t["godz"]))
+        st = stacji()
+        self._wstaw(out, "cel", st.tekst(st.dopasuj(t["cel"], self.kol["cel"][1] - 2, T.SKROTY)))
+        prz = t["przez"]
+        szer = self.kol["przez"][1] - 2
+        for a_, b_ in T.SKROTY:
+            if maly(prz).shape[1] <= szer:
+                break
+            prz = prz.replace(a_, b_)
+        self._wstaw(out, "przez", maly(prz))
+        self._wstaw(out, "poc", maly(t["poc"]))
+        self._wstaw(out, "peron", duza().tekst(t["peron"]), "right")
         return out
 
     def _nowe(self, dane, od_razu=False):
@@ -208,11 +258,12 @@ class TablicaFlipDot:
         self.zegar_txt = t
         zx, zy = self.zegar_xy
         c = np.zeros_like(self.zegar["cel"])
-        tt = K.tekst(t, 5, gruby=True)
-        c[1:1 + K.WYS, zx + 1:zx + 1 + tt.shape[1]] = tt
+        g = godzina_kropki(t)
+        c[:9, zx + 1:zx + 1 + g.shape[1]] = g
         self.zegar["cel"] = c
         if od_razu:
-            self.akt[zy:zy + WYS_W] = (self.akt[zy:zy + WYS_W] & ~self.zegar_maska) | c
+            blok = self.akt[zy:zy + WYS_W]
+            blok[self.zegar_maska[:blok.shape[0]]] = c[:blok.shape[0]][self.zegar_maska[:blok.shape[0]]]
         else:
             self.zegar["poz"] = 0.0
 
@@ -228,7 +279,7 @@ class TablicaFlipDot:
     def pokaz(self, obrot=None):
         st = self.stan.copy()
         pola = st != K.TLO
-        st[pola] = np.where(self.akt[pola], K.ZAPALONA, K.ZGASZONA)
+        st[pola] = np.where(self.akt[pola], np.where(self.biale[pola], K.ZAPALONA2, K.ZAPALONA), K.ZGASZONA)
         if obrot is not None:
             st[obrot & pola] = K.OBROT
         img = self.R.obraz(st, self.S, dokladnie=self.dokladnie)

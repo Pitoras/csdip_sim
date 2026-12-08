@@ -14,8 +14,9 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
   fala zmiany treści od lewej do prawej (najwyżej 4 wiersze naraz), kropkowy zegar, odjazdy żółtozielone,
   przyjazdy białe.
 - Tablice peronowe **LCD 1W** (jednowierszowa, z zegarem analogowym) i **Led-Matrix** (czerwone diody).
-- FlipDot: czcionka kropkowa 5×7 w dwóch odmianach jak na zdjęciach – godzina, stacja i zegar pogrubione
-  (kreski na dwie kropki), „przez” i pociąg zwykłą.
+- FlipDot: każda kolumna to osobna matryca o wysokości dopasowanej do czcionki – godzina dużymi cyframi
+  z dwukropkiem i minutami małą czcionką przy górnej krawędzi, stacja czcionką z arkusza Pixel, „przez”
+  i pociąg czcionką 5×7 (pociąg białymi kropkami także na odjazdach), peron dużymi cyframi.
 - Led-Matrix przerobiona wg zdjęć z Krakowa Głównego (policzona kropka w kropkę): obudowa z oknem
   (śruby, zawiasy), osobne matryce – w górnym rzędzie trzy (godzina │ stacja │ kategoria), środkowy pas
   ze stacjami pośrednimi i nazwą pociągu, dolne pola minut opóźnienia i zegara (migający dwukropek).
