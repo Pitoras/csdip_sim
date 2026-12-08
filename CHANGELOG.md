@@ -43,6 +43,8 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Klapki: zawiasy tylko na dużych klapkach i znacznie mniejsze – nie nachodzą już na litery.
 
 ### Poprawki
+- Skróty nazw stacji zamieniają całe wyrazy ze wszystkimi końcówkami: „Wielkopolskie” → „Wlkp.” (nie
+  „WLKP.E”), także Mazowiecka/ie, Główna/e, Wschodnie itd.; wielkość liter skrótu jak w nazwie.
 - LCD 1W: przy pociągu kończącym bieg napis „ze stacji / from” przed nazwą stacji.
 - LCD peronowa (2 rzędy modułów): obie linijki stacji pośrednich przewijają się osobno, gdy się nie mieszczą.
 - LCD 1W: opóźnienie nie jest już wypisywane w dolnym pasku dwa razy.

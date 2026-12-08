@@ -273,9 +273,12 @@ function kluczTabl(r) {
   TABL.set(k, t); return k;
 }
 
-const SKROTY = [[/GŁÓWNY|GŁÓWNA|GŁÓWNE/g, "GŁ."], [/CENTRALNA/g, "CENTR."], [/WSCHODNIA|WSCHODNI/g, "WSCH."],
-  [/ZACHODNIA|ZACHODNI/g, "ZACH."], [/POŁUDNIOWY|POŁUDNIOWA/g, "PŁD."], [/PÓŁNOCNY|PÓŁNOCNA/g, "PŁN."],
-  [/WIELKOPOLSKI/g, "WLKP."], [/MAZOWIECKI/g, "MAZ."], [/UZDROWISKO/g, "UZDR."]];
+// całe wyrazy ze wszystkimi końcówkami (bez „WLKP.E” z „WIELKOPOLSKIE”)
+const _K = "(?![A-ZĄĆĘŁŃÓŚŹŻ])", _P = "(?<![A-ZĄĆĘŁŃÓŚŹŻ])";
+const SKROTY = [["GŁÓWN(?:Y|A|E)", "GŁ."], ["CENTRALN(?:Y|A|E)", "CENTR."], ["WSCHODNI(?:A|E)?", "WSCH."],
+  ["ZACHODNI(?:A|E)?", "ZACH."], ["POŁUDNIOW(?:Y|A|E)", "PŁD."], ["PÓŁNOCN(?:Y|A|E)", "PŁN."],
+  ["WIELKOPOLSK(?:I|A|IE)", "WLKP."], ["MAZOWIECK(?:I|A|IE)", "MAZ."], ["UZDROWISKO", "UZDR."]]
+  .map(([w, s]) => [new RegExp(_P + w + _K, "g"), s]);
 function skroc(t, n) {
   t = t.replace(/[„”"]/g, "");
   if (t.length > n) for (const [re, s] of SKROTY) { t = t.replace(re, s); if (t.length <= n) break; }

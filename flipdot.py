@@ -22,6 +22,7 @@ import numpy as np
 from PIL import ImageTk
 
 import kropki as K
+import skroty
 import tablice_okno as T
 
 KOLORY = {"odjazdy": (226, 236, 74), "przyjazdy": (240, 240, 230)}
@@ -229,10 +230,10 @@ class TablicaFlipDot:
         self._wstaw(out, "cel", st.tekst(st.dopasuj(t["cel"], self.kol["cel"][1] - 2, T.SKROTY)))
         prz = t["przez"]
         szer = self.kol["przez"][1] - 2
-        for a_, b_ in T.SKROTY:
-            if maly(prz).shape[1] <= szer:
-                break
-            prz = prz.replace(a_, b_)
+        if maly(prz).shape[1] > szer:
+            for prz in skroty.kolejne(prz):
+                if maly(prz).shape[1] <= szer:
+                    break
         self._wstaw(out, "przez", maly(prz))
         self._wstaw(out, "poc", maly(t["poc"]))
         self._wstaw(out, "peron", duza().tekst(t["peron"]), "right")

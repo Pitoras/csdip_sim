@@ -20,6 +20,7 @@ from datetime import datetime
 import numpy as np
 from PIL import Image, ImageDraw, ImageTk
 
+import skroty
 import tablice_okno as T
 
 ITALIC = ("ariali.ttf", "Arial Italic.ttf", "LiberationSans-Italic.ttf", "DejaVuSans-Oblique.ttf")
@@ -851,10 +852,7 @@ class TablicaLedMatrix(Bazowa):
             else:
                 via = []
                 for st_ in r.get("przez") or []:
-                    t_ = st_.upper()
-                    for a_, b_ in T.SKROTY:
-                        t_ = t_.replace(a_, b_)
-                    via.append(t_)
+                    via.append(skroty.wszystkie(st_.upper()))
                 tresc = " - ".join(via)
                 if r.get("nazwa"):
                     tresc = (tresc + "   " if tresc else "") + f"\"{r['nazwa'].upper()}\""

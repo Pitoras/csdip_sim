@@ -253,13 +253,13 @@ class Czcionka:
         out[:, x:x + w] = t[:, :w]
         return out
 
-    def dopasuj(self, txt, szer, skroty=()):
-        """Tekst skracany (wg listy zamian), aż zmieści się w `szer` kropkach."""
+    def dopasuj(self, txt, szer, skroty=None):
+        """Tekst skracany (skroty – funkcja podająca kolejne skrócone wersje, np. skroty.kolejne),
+        aż zmieści się w `szer` kropkach; na końcu obcinany."""
         txt = normalizuj(txt)
         if self.szerokosc(txt) <= szer:
             return txt
-        for a, b in skroty:
-            txt = txt.replace(a, b)
+        for txt in (skroty(txt) if callable(skroty) else ()):
             if self.szerokosc(txt) <= szer:
                 return txt
         while txt and self.szerokosc(txt) > szer:

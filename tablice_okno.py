@@ -816,10 +816,8 @@ ZEGAR_H = [f"{i:02d}" for i in range(24)]
 ZEGAR_M = [f"{i:02d}" for i in range(60)]
 KOLOR_ZN, KOLOR_PRZEZ, KOLOR_OP = (242, 233, 196), (246, 209, 58), (255, 176, 58)
 TLO_TABLICY = (22, 22, 22)
-SKROTY = [("GŁÓWNY", "GŁ."), ("GŁÓWNA", "GŁ."), ("GŁÓWNE", "GŁ."), ("CENTRALNA", "CENTR."),
-          ("WSCHODNIA", "WSCH."), ("WSCHODNI", "WSCH."), ("ZACHODNIA", "ZACH."), ("ZACHODNI", "ZACH."),
-          ("POŁUDNIOWY", "PŁD."), ("POŁUDNIOWA", "PŁD."), ("PÓŁNOCNY", "PŁN."), ("PÓŁNOCNA", "PŁN."),
-          ("WIELKOPOLSKI", "WLKP."), ("MAZOWIECKI", "MAZ."), ("UZDROWISKO", "UZDR.")]
+import skroty
+SKROTY = skroty.kolejne                      # skracanie całymi wyrazami (skroty.py)
 
 
 def _hex(c):
@@ -881,8 +879,7 @@ def przez_jedna(r, okno=None):
 def skroc(t, n):
     t = t.replace("„", "").replace("”", "").replace('"', "")
     if len(t) > n:
-        for a, b in SKROTY:
-            t = t.replace(a, b)
+        for t in skroty.kolejne(t):
             if len(t) <= n:
                 break
     return "".join(c if c in ALF_ZNAKI else " " for c in t)[:n]
