@@ -128,8 +128,8 @@ pod drugą (wybór „układ”).
 - **LCD** – starsze wyświetlacze z modułów 96×64 (dwa rzędy modułów),
 - **LCD 1W** – jednowierszowy wyświetlacz LCD (Kraków Lotnisko, Wieliczka): zegar analogowy, godzina i stacja,
   „przez/via”, numer pociągu, pasek z opóźnieniem, po prawej symbol pociągu albo opóźnienie,
-- **Led-Matrix** – starszy wskaźnik z czerwonych diod: godzina, stacja i kategoria, stacje pośrednie
-  (przewijane), „Opóźniony … min” z przewidywaną godziną,
+- **Led-Matrix** – wskaźnik z czerwonych diod (Kraków Główny): godzina, stacja i kategoria; stacje pośrednie
+  (przewijane) i nazwa pociągu; „Opóźniony … min” i zegar,
 - **klapkowa** – wskaźnik peronowy Solari (stacja, kategoria, „przez”, godzina, zegar).
 Na obudowie każdej tablicy peronowej: „peron N / platform” i „tor N / track”.
 Treść wg rysunków 5 i 6 Ipi-6. „Pokaż: pociąg przy peronie” – pociąg widać, gdy wjeżdża i dopóki stoi;

@@ -663,13 +663,17 @@ class TablicaLCD1W(Bazowa):
 # ======================================================================== LED-Matrix (czerwone diody)
 
 class TablicaLedMatrix(Bazowa):
-    """Starszy wskaźnik krawędziowy z czerwonej matrycy diod (Kraków Główny): trzy wiersze –
-    godzina, stacja docelowa i kategoria w osobnych polach, grubszą czcionką z arkusza Pixel Bydgoszcz;
-    stacje pośrednie (przewijane) i „Opóźniony … min” z nadrukiem na szybie i przewidywaną godziną –
-    czcionką kropkową 5×7."""
-    KOL, WIER = 168, 39
-    Y2, Y3 = 14, 28                                  # drugi i trzeci wiersz (pierwszy: pola 0–11)
-    CZERWONY = (255, 34, 74)
+    """Wskaźnik krawędziowy z czerwonych diod (Kraków Główny, PKP PLK) – wg zdjęć: ciemna obudowa z oknem
+    za szybą (śruby u góry, zawiasy u dołu), za szybą osobne moduły matrycy:
+      • 1. pas (17 wierszy diod): godzina i stacja docelowa, kategoria przy prawej krawędzi – czcionka wysoka,
+      • 2. pas (16 wierszy, szerszy): stacje pośrednie (skrócone: WSCH., CENTR.; przewijane, gdy się nie
+        mieszczą) i nazwa pociągu w cudzysłowie po prawej – czcionka gruba,
+      • 3. rząd: nadruk „Opóźniony” │ pole minut opóźnienia │ nadruk „min” … pole z zegarem (migający dwukropek).
+    Godziny bez zera na początku („8:00”), jak na wyświetlaczu."""
+    KOL, WIER = 232, 58
+    # pola matrycy: x, y, szerokość, wysokość (w diodach)
+    POLA = {"r1": (8, 0, 216, 17), "r2": (0, 20, 232, 16), "opozn": (51, 41, 36, 16), "zegar": (189, 41, 35, 16)}
+    CZERWONY = (255, 36, 44)
 
     def zbuduj(self, w, h):
         import kropki
@@ -677,75 +681,131 @@ class TablicaLedMatrix(Bazowa):
         cv = self.cv
         cv.delete("all")
         cv.configure(bg="#0e0f12")
-        self.R = kropki.Renderer("led", self.CZERWONY, tlo=(8, 6, 6))
-        S, ex, ey, _ = self.obudowa(w, h, self.KOL, self.WIER, rama=0.14, pas=0.4, kolor="#1a1a1a",
-                                    obrys="#050505", wnetrze="#0b0b0b")
-        # pierwszy wiersz: osobne pola (moduły) – godzina │ kierunek │ kategoria, między nimi obudowa
-        gr = kropki.Czcionka("gruba")
-        self.gr = gr
-        g, kat = gr.szerokosc("00:00") + 2, gr.szerokosc("TLK") + 2
-        self.pola1 = {"godz": (0, g), "cel": (g + 3, self.KOL - g - kat - 6), "kat": (self.KOL - kat, kat)}
-        self.tlo = np.full((self.WIER, self.KOL), kropki.ZGASZONA, np.int8)
-        self.tlo[:gr.wys + 1] = kropki.TLO
-        for x, sz in self.pola1.values():
-            self.tlo[:gr.wys, x:x + sz] = kropki.ZGASZONA
-        self.tlo[gr.wys:self.Y2 - 1] = kropki.TLO
-        self.S = S
-        self.ex, self.ey = ex, ey
-        self.item = cv.create_image(int(ex), int(ey), anchor="nw")
+        self.R = kropki.Renderer("led", self.CZERWONY, tlo=(7, 8, 8), zgaszona=(64, 60, 58))
+        self.f1, self.f2 = kropki.Czcionka("wysoka"), kropki.Czcionka("gruba")
+        # obudowa: (umowne jednostki = diody) okno 232×58 + rama
+        rx, ry_g, ry_d = 22, 26, 26
+        cw, ch = self.KOL + 2 * rx, self.WIER + ry_g + ry_d
+        S = min(w * 0.98 / cw, h * 0.98 / ch)
+        x0, y0 = (w - cw * S) / 2, (h - ch * S) / 2
+        X = lambda v: x0 + v * S
+        Y = lambda v: y0 + v * S
+
+        def zaokr(xa, ya, xb, yb, r, **kw):
+            r = min(r, (xb - xa) / 2, (yb - ya) / 2)
+            pkt = [xa + r, ya, xb - r, ya, xb, ya, xb, ya + r, xb, yb - r, xb, yb, xb - r, yb, xa + r, yb,
+                   xa, yb, xa, yb - r, xa, ya + r, xa, ya]
+            return cv.create_polygon(pkt, smooth=True, **kw)
+        zaokr(X(0), Y(0), X(cw), Y(ch), 10 * S, fill="#262827", outline="#111", width=max(2, int(S)))
+        zaokr(X(6), Y(8), X(cw - 6), Y(ch - 10), 9 * S, fill="#191b1a", outline="#0c0d0d", width=max(1, int(S)))
+        zaokr(X(13), Y(18), X(cw - 13), Y(ch - 18), 8 * S, fill="#080909", outline="#2c2f2e", width=max(1, int(S * 0.6)))
+        for xs in (0.14, 0.5, 0.86):                                   # śruby
+            cx, cy, r = X(cw * xs), Y(12.5), 2.2 * S
+            cv.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#55585a", outline="#222")
+            cv.create_line(cx - r * 0.7, cy, cx + r * 0.7, cy, fill="#222")
+        for xs in (0.14, 0.5, 0.86):                                   # zawiasy
+            cv.create_rectangle(X(cw * xs - 5), Y(ch - 9), X(cw * xs + 5), Y(ch - 3), fill="#3a3d3e",
+                                outline="#151515")
         ff = T.rodzina_tk(cv, "Arial", "Liberation Sans", "DejaVu Sans")
-        f = (ff, -max(6, int(S * 7)))
-        y3 = ey + (self.Y3 + 5.5) * S
-        cv.create_text(ex + 21 * S, y3, text="Opóźniony", fill="#f4f4f4", font=f + ("bold",), tags="nadruk")
-        cv.create_text(ex + 83 * S, y3, text="min", fill="#f4f4f4", font=f, tags="nadruk")
+        # numer peronu i toru – nadruk na obudowie, między śrubami
+        cv.create_text(X(cw * 0.22), Y(12.5), anchor="w", fill="#e9e9e6",
+                       text=f"peron {self.peron or '–'}   tor {self.tor or '–'}", font=(ff, -max(7, int(S * 6))))
+        ex, ey = X(rx), Y(ry_g)
+        self.S = S
+        self.item = cv.create_image(int(ex), int(ey), anchor="nw")
+        # nadruki na szybie: „Opóźniony” (duże O) i „min”
+        x, y, wp, hp = self.POLA["opozn"]
+        yb = ey + (y + hp * 0.78) * S
+        cv.create_text(ex + (x - 3) * S, yb, anchor="se", text="późniony", fill="#f4f4f2",
+                       font=(ff, -max(6, int(S * 6.5)), "bold"), tags="nadruk")
+        szer = tkfont.Font(font=(ff, -max(6, int(S * 6.5)), "bold")).measure("późniony")
+        cv.create_text(ex + (x - 3) * S - szer, yb + S * 0.4, anchor="se", text="O", fill="#f4f4f2",
+                       font=(ff, -max(7, int(S * 9.5)), "bold"), tags="nadruk")
+        cv.create_text(ex + (x + wp + 4) * S, yb, anchor="sw", text="min", fill="#f4f4f2",
+                       font=(ff, -max(6, int(S * 6)), "bold"), tags="nadruk")
+        K = kropki
+        self.tlo = np.full((self.WIER, self.KOL), K.TLO, np.int8)
+        for (px, py, pw, ph) in self.POLA.values():
+            self.tlo[py:py + ph, px:px + pw] = K.ZGASZONA
         self.foto = None
         self._p = None
+        self._stan_klucz = None
         self.odswiez(0)
+
+    @staticmethod
+    def _godz(g):
+        g = (g or "").strip()
+        return g[1:] if len(g) == 5 and g[0] == "0" else g
 
     def _stan(self, p):
         K = self.K
         st = self.tlo.copy()
 
-        def wstaw(t, x, y, w=None):
-            t = t[:, :w] if w is not None else t
-            h, ww = t.shape
-            ww = min(ww, self.KOL - x)
-            st[y:y + h, x:x + ww][t[:, :ww]] = K.ZAPALONA
+        def wstaw(pole, t, x=0, wyr="left"):
+            px, py, pw, ph = self.POLA[pole]
+            h = min(ph, t.shape[0])
+            y = py + (ph - h + 1) // 2
+            w = min(pw, t.shape[1])
+            x0 = (pw - w) // 2 if wyr == "center" else (pw - w - 1 if wyr == "right" else x)
+            obs = st[y:y + h, px + x0:px + x0 + w]
+            obs[t[:h, :w]] = K.ZAPALONA
+
+        teraz = datetime.now()
+        zeg = f"{teraz.hour}:{teraz.minute:02d}" if teraz.second % 2 == 0 else f"{teraz.hour} {teraz.minute:02d}"
+        wstaw("zegar", self.f1.tekst(zeg), wyr="center")
         pp = self.pociagi()
         if pp:
             r = pp[0]
-            gr = self.gr
-            for k, txt, wyr in (("godz", r.get("godz", ""), "left"), ("cel", (r.get("cel") or "").upper(), "left"),
-                                ("kat", (r.get("kat") or "").upper()[:3], "right")):
-                x, sz = self.pola1[k]
-                wstaw(gr.tekst(gr.dopasuj(txt, sz - 2, T.SKROTY), sz - 2, wyr), x + 1, 0)
+            f1, f2 = self.f1, self.f2
+            kat = (r.get("kat") or "").strip()[:4]
+            szer_kat = f1.szerokosc(kat) + 4 if kat else 0
+            pw = self.POLA["r1"][2]
+            g = self._godz(r.get("godz"))
+            cel = f1.dopasuj((r.get("cel") or "").upper(), pw - f1.szerokosc(g + " ") - szer_kat - 3, T.SKROTY)
+            wstaw("r1", f1.tekst(f"{g} {cel}"), x=2)
+            if kat:
+                wstaw("r1", f1.tekst(kat), wyr="right")
+            # 2. pas: stacje pośrednie (skróty jak na wyświetlaczu) i nazwa pociągu po prawej
+            pw2 = self.POLA["r2"][2]
+            nazwa = f"\"{r['nazwa'].upper()}\"" if r.get("nazwa") and not r.get("koncowa") else ""
+            szer_n = f2.szerokosc(nazwa) + 6 if nazwa else 0
+            if nazwa:
+                wstaw("r2", f2.tekst(nazwa), wyr="right")
             if r.get("koncowa"):
-                dr = "POCIĄG KOŃCZY BIEG"
+                via = "POCIĄG KOŃCZY BIEG"
             else:
-                dr = ", ".join(x.upper() for x in (r.get("przez") or []))
-            t = K.tekst(dr)
-            if t.shape[1] > self.KOL:
-                okres = t.shape[1] + 30
-                t = np.hstack([t, np.zeros((K.WYS, 30), bool)])
-                t = np.roll(np.hstack([t, t]), -(int(p) % okres), axis=1)[:, :self.KOL]
-            wstaw(t, 0, self.Y2, self.KOL)
+                via = []
+                for st_ in r.get("przez") or []:
+                    t = st_.upper()
+                    for a, b in T.SKROTY:
+                        t = t.replace(a, b)
+                    via.append(t)
+                via = " - ".join(via)
+            miejsce = pw2 - szer_n - 4
+            t = f2.tekst(via)
+            if t.shape[1] > miejsce:
+                t = f2.tekst("-" + via + "      ")
+                okres = t.shape[1]
+                t = np.roll(np.hstack([t, t]), -(int(p) % okres), axis=1)[:, :miejsce]
+            px, py, _, ph = self.POLA["r2"]
+            y = py + (ph - f2.wys + 1) // 2
+            obs = st[y:y + f2.wys, px + 2:px + 2 + t.shape[1]]
+            obs[t] = K.ZAPALONA
             op = int(r.get("opozn") or 0)
             if op:
-                wstaw(K.tekst(str(min(999, op)), 3, "right"), 50, self.Y3)
-                g = r.get("godz") or ""
-                try:
-                    hh, mm = (int(x) for x in g.split(":"))
-                    m = hh * 60 + mm + op
-                    wstaw(K.tekst(f"{m // 60 % 24:02d}:{m % 60:02d}", 5), self.KOL - 30, self.Y3)
-                except ValueError:
-                    pass
+                wstaw("opozn", f1.tekst(str(min(999, op))), wyr="center")
         return st
 
     def odswiez(self, p=None):
         if not hasattr(self, "R"):
             return
         p = self._p if p is None else p
-        img = self.R.obraz(self._stan(p or 0), self.S, dokladnie=True)
+        st = self._stan(p or 0)
+        klucz = st.tobytes()
+        if klucz == self._stan_klucz and self.foto is not None:
+            return
+        self._stan_klucz = klucz
+        img = self.R.obraz(st, self.S, dokladnie=True)
         if self.foto is None or self.foto.width() != img.width or self.foto.height() != img.height:
             self.foto = ImageTk.PhotoImage(img)
             self.cv.itemconfigure(self.item, image=self.foto)
@@ -759,7 +819,7 @@ class TablicaLedMatrix(Bazowa):
         if p != self._p:
             self._p = p
             self.odswiez(p)
-        return 1000 // v
+        return max(20, min(250, 1000 // v))
 
 
 KLASY = {"tft": TablicaTFT, "led": TablicaLEDKraw, "lcd": TablicaLCDKraw, "lcd1w": TablicaLCD1W,
