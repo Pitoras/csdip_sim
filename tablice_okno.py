@@ -33,9 +33,9 @@ DOMYSLNE = {
     "peron_tryb": "najblizszy", "tft_zegar": "prawy", "klapki_zegar": "lewy", "lcd1w_zegar": "lewy", "tft": {},
     "klapki": {"wiersze": 12, "cel": 20, "auto": 1, "szybkosc": 9, "dzwiek": 1, "glosnosc": 60, "zegar": 1},
     "led": {"wiersze": 9, "na_modul": 3, "panele": 8, "v": 32},
-    "lcd": {"wiersze": 9, "na_modul": 3, "panele": 8, "krok_ms": 250, "panele_peron": 4},
+    "lcd": {"wiersze": 9, "na_modul": 3, "panele": 8, "krok_ms": 150, "panele_peron": 4},
     "flipdot": {"wiersze": 0, "cel": 16, "v": 0, "dzwiek": 1, "glosnosc": 60},
-    "lcd1w": {"krok_ms": 250},
+    "lcd1w": {"krok_ms": 150},
     "ledmatrix": {"v": 20},
 }
 # pola regulowane w pasku okna: klucz, opis, min, max, krok

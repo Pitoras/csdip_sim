@@ -453,7 +453,7 @@ class TablicaLCDKraw(Bazowa):
 
     def tik(self):
         t = time.monotonic()
-        ks = self.okno.u["lcd"].get("krok_ms", 250) / 1000
+        ks = self.okno.u["lcd"].get("krok_ms", 150) / 1000
         if t - self.t_kroku >= ks:
             n = int((t - self.t_kroku) / ks)
             self.krok += n
@@ -697,7 +697,7 @@ class TablicaLCD1W(Bazowa):
             if self.zegar_xy:
                 T.rysuj_zegar(self.cv, *self.zegar_xy, "zegar")
         t = time.monotonic()
-        ks = max(50, int(self.u.get("krok_ms", 250))) / 1000
+        ks = max(50, int(self.u.get("krok_ms", 150))) / 1000
         if t - self.t_kroku >= ks:
             n = int((t - self.t_kroku) / ks)
             self.krok += n

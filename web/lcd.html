@@ -23,7 +23,7 @@ const U = ustawienia("lcd", [
   {klucz: "wiersze", nazwa: "Wiersze", min: 1, max: 30, dom: 9},
   {klucz: "na_modul", nazwa: "Wierszy na moduł", min: 2, max: 4, dom: 3},
   {klucz: "panele", nazwa: "Moduły w poziomie", min: 4, max: 16, dom: 8},
-  {klucz: "krok_ms", nazwa: "Przewijanie [ms/px]", min: 50, max: 2000, dom: 250, krok: 50},
+  {klucz: "krok_ms", nazwa: "Przewijanie [ms/px]", min: 50, max: 2000, dom: 150, krok: 50},
 ]);
 const E = new Ekran(document.getElementById("c"), {
   panele: U.panele, wiersze: U.wiersze, naModul: U.na_modul, S: param("s", "auto"), styl: "lcd", gora: 46,

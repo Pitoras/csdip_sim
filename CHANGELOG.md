@@ -34,6 +34,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - LCD 1W: zegar po lewej, po prawej albo bez (pasek okna i szachownica).
 
 ### Zmiany
+- Tablice LCD (główna, peronowa, LCD 1W, w przeglądarce): domyślne przewijanie 150 ms/px (było 250).
 - Tablica LED: przyjazdy na zielonym tle (odjazdy na niebieskim), bez widocznych styków modułów i przerw
   między rzędami, wiersze naprzemiennie jaśniejsze i ciemniejsze.
 - Klapki „przez”: jedna stacja (najważniejsza albo środkowa trasy), długa nazwa zawinięta na drugą linijkę.
