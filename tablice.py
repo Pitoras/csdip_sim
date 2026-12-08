@@ -75,6 +75,7 @@ def wiersze(tablica, cfg, typ="odjazdy", teraz=None, ile=24):
     teraz = teraz or datetime.now()
     wzorce = [w.strip() for w in str(cfg.get("wazne_stacje", "")).split(",")]
     out = []
+    widoczne = {}
     for p in tablica.okno(teraz - timedelta(hours=4), teraz + timedelta(hours=12)):
         if p.techniczny or p.przejazd:
             continue
@@ -99,6 +100,7 @@ def wiersze(tablica, cfg, typ="odjazdy", teraz=None, ile=24):
         # znika po odjeździe (rzeczywistym), odwołane po planowym
         if (rzecz if not p.odwolany else plan) < teraz - timedelta(minutes=1):
             continue
+        widoczne[p.klucz] = p
         # na tablicy – jak w zapowiedziach: w górę do pełnych 5 min (krok z ustawień)
         op = S.zaokraglij_opoznienie(int(op or 0), int(cfg.get("krok_opoznienia", 5) or 5))
         uwagi = []
@@ -110,7 +112,7 @@ def wiersze(tablica, cfg, typ="odjazdy", teraz=None, ile=24):
             uwagi.append(f"Kursuje do/terminates at {p.skr_do}")
         if p.skr_od and typ == "przyjazdy":
             uwagi.append(f"Kursuje od/from {p.skr_od}")
-        out.append((plan, {
+        out.append((plan, p.klucz, {
             "id": "|".join(map(str, p.klucz)) + "|" + typ,
             "godz": plan.strftime("%H:%M"),
             "opozn": int(op or 0),
@@ -121,7 +123,19 @@ def wiersze(tablica, cfg, typ="odjazdy", teraz=None, ile=24):
             "odwolany": bool(p.odwolany), "uwagi": uwagi,
         }))
     out.sort(key=lambda x: x[0])
-    return [r for _, r in out[:ile]]
+    out = out[:ile]
+    # dziennik: kiedy pociąg wszedł na tablicę / z niej zszedł (pamięć wspólna dla wszystkich okien)
+    pam = tablica.__dict__.setdefault("_dz_wiersze", {})
+    teraz_kl = {k for _, k, _ in out}
+    if typ in pam:
+        for k in teraz_kl - pam[typ]:
+            if k in widoczne:
+                L.dziennik(f"TAB  {typ}: + {widoczne[k].opis_dz()}")
+        for k in pam[typ] - teraz_kl:
+            p = tablica.postoje.get(k)
+            L.dziennik(f"TAB  {typ}: − {p.opis_dz() if p else k}")
+    pam[typ] = teraz_kl
+    return [r for _, _, r in out]
 
 
 # ------------------------------------------------------------------ dane przykładowe
@@ -220,13 +234,15 @@ def peronowe(tablica, cfg, teraz=None):
             od, do_ = rp - wj, ro
             etap = "wjeżdża" if teraz < rp else "stoi"
         kl = ("peron",) + tuple(p.klucz)
+        opis = f"peron {p.opis_dz()}"
         if teraz >= do_:                         # odjechał / minął czas po przyjeździe końcowym – od razu
-            tablica.wymus(kl, False)
+            tablica.wymus(kl, False, opis)
             continue
-        if not tablica.stabilny(kl, od <= teraz, teraz, limit):
+        if not tablica.stabilny(kl, od <= teraz, teraz, limit, opis):
             continue
         if p.rola != "poczatkowa":
-            etap = "stoi" if tablica.stabilny(kl + ("stoi",), teraz >= rp, teraz, limit) else "wjeżdża"
+            etap = "stoi" if tablica.stabilny(kl + ("stoi",), teraz >= rp, teraz, limit,
+                                              "etap stoi " + opis) else "wjeżdża"
         plan = p.przyj if koncowa else p.odj
         op = S.zaokraglij_opoznienie(int((p.op_p if koncowa else p.op_odj()) or 0), krok)
         przez = _przez(p, wstecz=True) if koncowa else _przez(p)

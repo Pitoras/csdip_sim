@@ -105,6 +105,8 @@ class Glosnik(threading.Thread):
 
     def dodaj(self, opis, fn, waznosc=None):
         """waznosc() -> ("ok", None) | ("pomin", powód) | ("zmiana", (nowy_opis, nowe_fn))"""
+        import live
+        live.dziennik(f"KOLEJKA + {opis}")
         self.q.put((opis, fn, waznosc))
 
     def stop(self):
@@ -122,6 +124,8 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.z = E.Zasoby()
+        import live as _live_mod
+        _live_mod.DZIENNIK_CFG = self.z.cfg       # dziennik diagnostyczny wł./wył. wg ustawień
         self.bud = E.Budowniczy(self.z)
         self.lektor = T.Lektor(self.z)
         self.ui_q = queue.Queue()
@@ -218,9 +222,12 @@ class App(tk.Tk):
     def dziennik(self, s, blad=False):
         print(s)
         if self._live is not None and self._live.winfo_exists():
-            self._live.log(s)
-        elif blad:
-            self.status(s)
+            self._live.log(s)          # okno na żywo zapisuje też do pliku dziennika
+        else:
+            import live
+            live.dziennik(("BŁĄD " if blad else "APP  ") + s)
+            if blad:
+                self.status(s)
 
     def _pokaz_silnik(self):
         c = self.z.cfg
@@ -979,6 +986,8 @@ class Ustawienia(tk.Toplevel):
             ("eleven_style", "ElevenLabs: styl (0–1)", "float", 6),
             ("eleven_seed", "ElevenLabs: seed (puste = losowo)", "str", 12),
             ("tryb", "Tryb syntezy", ("zdania", "moduly"), 0),
+            ("dziennik", "Zapisuj dziennik diagnostyczny (dane/dziennik: opóźnienia z API, tablice, zapowiedzi)",
+             "bool", 0),
             ("nagrania_wszedzie", "Przed syntezą szukaj gotowych nagrań w całym folderze „nagrania” "
              "(podfoldery, inne głosy)", "bool", 0),
             ("moduly_scalaj", "Moduły: łącz krótki stały tekst ze zmienną (np. „na tor drugi”) – mniej plików",

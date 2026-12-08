@@ -120,6 +120,7 @@ class OknoNaZywo(tk.Toplevel):
 
     # --- pomocnicze
     def log(self, s, blad=False):
+        L.dziennik(("UI   " if not (blad or s.startswith("BŁĄD")) else "BŁĄD ") + s)
         linia = f"{datetime.now():%H:%M:%S}  {s}\n"
         w = self.txt_log
         w.configure(state="normal")

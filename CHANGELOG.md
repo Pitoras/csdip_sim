@@ -6,6 +6,9 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ## Niewydane
 
 ### Nowe
+- Dziennik diagnostyczny `dane/dziennik/RRRR-MM-DD.txt` (14 dni, wyłączany w ustawieniach): każda zmiana
+  opóźnienia z API (z surowymi polami odpowiedzi), potwierdzenia tablic peronowych i zapowiedzi wjazdu,
+  wejście/zejście pociągu z tablic odjazdów/przyjazdów, kolejka i wygłoszenie zapowiedzi, pominięcia.
 - Generator fraz, zakres „wszystkie” i „bez nazw stacji”: opcja pobrania rozkładu całego kraju z API
   (raz dziennie, zapisywany w `dane/rozklad`), więc nazwy pociągów, symbole linii, kategorie, przewoźnicy
   oraz tory i perony trafiają na listę bez wybierania konkretnej stacji. W pytaniu przed startem widać,

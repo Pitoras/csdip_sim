@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, date, timedelta
 
+import threading
+
 import requests
 
 import engine as E
@@ -265,6 +267,12 @@ class Postoj:
         rp = self.rzecz_przyj()
         return self.rola != "poczatkowa" and rp is not None and rp <= teraz
 
+    def opis_dz(self):
+        """Krótki opis pociągu do dziennika: numer, relacja, plan i czasy rzeczywiste na naszej stacji."""
+        return (f"{self.etykieta()} {self.ze}→{self.do} | plan {_hm(self.przyj)}/{_hm(self.odj)} "
+                f"rzecz {_hm(self.rzecz_przyj())}/{_hm(self.rzecz_odj())} | op {self.op_p}/{self.op_o} "
+                f"| peron {self.peron_p or self.peron_o or '-'} tor {self.tor_p or self.tor_o or '-'}")
+
     def etykieta(self):
         k = self.kategoria or "?"
         nr = self.numer or ""
@@ -285,6 +293,38 @@ def _dt(s):
         return datetime.fromisoformat(str(s)[:19])
     except ValueError:
         return None
+
+
+# --- dziennik diagnostyczny: dane/dziennik/RRRR-MM-DD.txt (opóźnienia z API, tablice, zapowiedzi)
+DZIENNIK = os.path.join(E.DANE, "dziennik")
+_dz_lock = threading.Lock()
+DZIENNIK_CFG = None          # konfiguracja (ustawia App) – klucz "dziennik"
+
+
+def dziennik(tekst):
+    if DZIENNIK_CFG is not None and not DZIENNIK_CFG.get("dziennik", True):
+        return
+    teraz = datetime.now()
+    try:
+        with _dz_lock:
+            plik = os.path.join(DZIENNIK, f"{teraz:%Y-%m-%d}.txt")
+            if not os.path.exists(plik):          # nowy dzień – sprzątamy dzienniki starsze niż 14 dni
+                os.makedirs(DZIENNIK, exist_ok=True)
+                granica = (teraz - timedelta(days=14)).strftime("%Y-%m-%d")
+                for n in os.listdir(DZIENNIK):
+                    if n.endswith(".txt") and n[:10] < granica:
+                        try:
+                            os.remove(os.path.join(DZIENNIK, n))
+                        except OSError:
+                            pass
+            with open(plik, "a", encoding="utf-8") as f:
+                f.write(f"{teraz:%H:%M:%S}  {tekst}\n")
+    except OSError:
+        pass
+
+
+def _hm(t):
+    return t.strftime("%H:%M") if t else "--:--"
 
 
 class Tablica:
@@ -397,6 +437,7 @@ class Tablica:
             if not p:
                 continue
             n += 1
+            stare = (p.op_p, p.op_o, p.status)
             p.status = t.get("trainStatus") or ""
             st = sorted(t.get("stations", []), key=lambda s: (s.get("plannedSequenceNumber") or 0))
             moje = [s for s in st if int(s.get("stationId", -1)) == self.sid]
@@ -424,10 +465,17 @@ class Tablica:
                     ok = [s for s in wczesniej if not s.get("isCancelled")]
                     pocz = ok[0] if ok else m
                     p.skr_od = nazwy.get(int(pocz["stationId"]), str(pocz["stationId"]))
+            nowe = (p.op_p, p.op_o, p.status)
+            if nowe != stare:
+                dziennik(f"API  {p.etykieta()}: op przyj {stare[0]}→{p.op_p}, odj {stare[1]}→{p.op_o}, "
+                         f"status {stare[2] or '-'}→{p.status or '-'} | API: arr={m.get('arrivalDelayMinutes')} "
+                         f"dep={m.get('departureDelayMinutes')} potw={m.get('isConfirmed')} "
+                         f"| rzecz {_hm(p.rzecz_przyj())}/{_hm(p.rzecz_odj())}")
         self.wersja += 1
+        dziennik(f"API  odpowiedź #{self.wersja}: realizacja dla {n} pociągów")
         self.log(f"Realizacja: dane dla {n} pociągów")
 
-    def stabilny(self, klucz, warunek, teraz, limit_s=180):
+    def stabilny(self, klucz, warunek, teraz, limit_s=180, opis=None):
         """Stan potwierdzony dwiema odpowiedziami API: zmienia się dopiero wtedy, gdy nowy warunek
         (np. „pociąg wjeżdża”) wyjdzie w dwóch kolejnych odczytach realizacji. Pojedyncza odpowiedź z innym
         opóźnieniem niczego nie przełącza. Bez odczytów realizacji (tylko rozkład) – od razu; gdy nowa
@@ -437,17 +485,26 @@ class Tablica:
         if st is None:
             st = pam[klucz] = {"stan": False, "wersje": set(), "od": None}
         if bool(warunek) == st["stan"]:
+            if st["wersje"] and opis:
+                dziennik(f"POTW {opis}: cofnięte przed potwierdzeniem (zostaje {'TAK' if st['stan'] else 'NIE'})")
             st["wersje"], st["od"] = set(), None
             return st["stan"]
+        if opis and self.wersja not in st["wersje"]:
+            dziennik(f"POTW {opis}: {'TAK' if warunek else 'NIE'} w odpowiedzi #{self.wersja} "
+                     f"({len(st['wersje']) + 1}/2)")
         st["wersje"].add(self.wersja)
         st["od"] = st["od"] or teraz
         if self.ostatnie_ops is None or len(st["wersje"]) >= 2 or (teraz - st["od"]).total_seconds() >= limit_s:
             st["stan"], st["wersje"], st["od"] = bool(warunek), set(), None
+            if opis:
+                dziennik(f"POTW {opis}: → {'TAK' if st['stan'] else 'NIE'}")
         return st["stan"]
 
-    def wymus(self, klucz, stan):
+    def wymus(self, klucz, stan, opis=None):
         """Ustawia stan od razu (np. pociąg odjechał – zdejmujemy bez czekania na drugą odpowiedź)."""
         pam = self.__dict__.setdefault("_stabilne", {})
+        if klucz in pam and pam[klucz]["stan"] != bool(stan) and opis:
+            dziennik(f"POTW {opis}: → {'TAK' if stan else 'NIE'} (od razu)")
         pam[klucz] = {"stan": bool(stan), "wersje": set(), "od": None}
 
     def okno(self, od: datetime, do: datetime):
@@ -675,7 +732,8 @@ class Planer:
                 t_wj = p.rzecz_przyj() - self._c("auto_wjazd_min", 3) * m
                 w_oknie = t_wj <= teraz < p.rzecz_przyj()
                 opis = "Wjazd" + (" (koniec biegu)" if rola == "koncowa" else "")
-            if tablica.stabilny(k + ("wjazd",), w_oknie, teraz, limit) and w_oknie:
+            if tablica.stabilny(k + ("wjazd",), w_oknie, teraz, limit,
+                                f"zapowiedź wjazdu {p.opis_dz()}") and w_oknie:
                 dodaj(k + ("wjazd",), typ_dla(p, "wjazd", prog), p, teraz, opis)
             if rola == "koncowa" or p.tylko_wysiadanie:      # §3 ust. 10 pkt 3: na końcowej tylko wjazd
                 continue
