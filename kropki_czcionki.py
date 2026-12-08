@@ -1,7 +1,8 @@
-"""Czcionki pikselowe wyświetlaczy LED / FlipDot (arkusz „Pixel Bydgoszcz 16”, dostarczony przez autora).
+"""Czcionki pikselowe wyświetlaczy LED (arkusze „Pixel Bydgoszcz 16” i „Pixel TML IBIS”, dostarczone przez autora).
 
-Każdy znak: [szerokość, wiersz0, wiersz1, …] – wiersze jako liczby bitowe (najstarszy bit = lewa kolumna),
-16 wierszy na znak. Wygenerowane skryptem z obrazka arkusza – nie edytować ręcznie."""
+Każdy znak: [szerokość, wiersz0, wiersz1, …] – wiersze jako liczby bitowe (najstarszy bit = lewa kolumna).
+„srednia” – czysty wycinek z arkusza (12 kropek), „ibis_cyfry” – cyfry 10 kropek z arkusza IBIS.
+Wygenerowane skryptem z obrazków – nie edytować ręcznie."""
 
 CZCIONKI = {
     "wysoka": {
@@ -607,5 +608,18 @@ CZCIONKI = {
         "ź": [5, 0, 0, 0, 0, 2, 4, 31, 3, 6, 12, 24, 31, 0, 0, 0, 0],
         "Ž": [5, 0, 0, 10, 4, 31, 3, 6, 6, 12, 24, 24, 31, 0, 0, 0, 0],
         "ž": [5, 0, 0, 0, 10, 4, 0, 31, 3, 6, 12, 24, 31, 0, 0, 0, 0],
+    },
+    "ibis_cyfry": {
+        "1": [3, 1, 3, 5, 1, 1, 1, 1, 1, 1, 1],
+        "2": [5, 14, 17, 17, 1, 2, 4, 8, 16, 16, 31],
+        "3": [5, 14, 17, 1, 1, 6, 1, 1, 1, 17, 14],
+        "4": [5, 4, 4, 8, 8, 18, 18, 31, 2, 2, 2],
+        "5": [5, 31, 16, 16, 16, 30, 17, 1, 1, 17, 14],
+        "6": [5, 14, 17, 16, 16, 30, 17, 17, 17, 17, 14],
+        "7": [5, 31, 17, 1, 2, 2, 4, 4, 8, 8, 8],
+        "8": [5, 14, 17, 17, 17, 14, 17, 17, 17, 17, 14],
+        "9": [5, 14, 17, 17, 17, 17, 15, 1, 1, 17, 14],
+        "0": [5, 14, 17, 17, 17, 17, 17, 17, 17, 17, 14],
+        ":": [1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0],
     },
 }

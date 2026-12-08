@@ -225,6 +225,8 @@ class Czcionka:
                 m = self.znaki.get(c.lower())
             if m is None:
                 m = self.znaki.get("?")
+            if m is None:
+                m = np.zeros((self.wys, 1), bool)
         return m
 
     def szerokosc(self, txt):
@@ -263,6 +265,19 @@ class Czcionka:
         while txt and self.szerokosc(txt) > szer:
             txt = txt[:-1]
         return txt.rstrip()
+
+
+class Czcionka57:
+    """Podstawowa czcionka kropkowa 5×7 (komórka 11 wierszy z miejscem na akcenty i ogonki) z interfejsem
+    jak Czcionka – do pól tekstowych matryc."""
+    wys, g0, spacja = WYS, 0, SZER
+
+    def znak(self, c):
+        return glif(c)
+
+    szerokosc = None
+    tekst = None
+    dopasuj = None
 
 
 # ======================================================================== czcionki matryc LED (własne)
@@ -323,6 +338,20 @@ class CzcionkaMatrycy:
     szerokosc = Czcionka.szerokosc
     tekst = Czcionka.tekst
     dopasuj = Czcionka.dopasuj
+
+
+Czcionka57.szerokosc = Czcionka.szerokosc
+Czcionka57.tekst = Czcionka.tekst
+Czcionka57.dopasuj = Czcionka.dopasuj
+
+
+def czcionka_pola(nazwa):
+    """Czcionka po nazwie: „5x7” – podstawowa kropkowa, „m8/m11/m12” – pochodne matrycy, inne – z arkuszy."""
+    if nazwa == "5x7":
+        return Czcionka57()
+    if nazwa in CzcionkaMatrycy.WZORY:
+        return CzcionkaMatrycy(nazwa)
+    return Czcionka(nazwa)
 
 
 # ======================================================================== renderer

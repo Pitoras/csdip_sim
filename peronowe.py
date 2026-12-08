@@ -665,16 +665,18 @@ class TablicaLCD1W(Bazowa):
 class TablicaLedMatrix(Bazowa):
     """Wskaźnik krawędziowy z czerwonych diod (Kraków Główny, PKP PLK) – wg zdjęć, policzony kropka w kropkę:
     ciemna obudowa z oknem za szybą (śruby u góry, zawiasy u dołu), za szybą osobne matryce (po 15 wierszy):
-      • górny rząd – trzy matryce: godzina │ stacja docelowa │ kategoria; czcionka 12 kropek, pogrubiona,
+      • górny rząd – trzy matryce: godzina │ stacja docelowa │ kategoria; czcionka 12 kropek z arkusza
+        Pixel Bydgoszcz (z polskimi znakami),
       • środkowy pas: stacje pośrednie (skróty WSCH., CENTR.; przewijane, gdy się nie mieszczą) i nazwa
-        pociągu w cudzysłowie po prawej; standardowa czcionka 8 kropek,
+        pociągu w cudzysłowie po prawej; podstawowa czcionka kropkowa 5×7,
       • dolny rząd: nadruk „Opóźniony” │ matryca minut opóźnienia │ nadruk „min” … matryca zegara
-        (migający dwukropek); cyfry 11 kropek.
-    Godziny bez zera na początku („8:00”), wielkie litery bez akcentów („KRAKOW”), jak na wyświetlaczu."""
+        (migający dwukropek); cyfry z arkusza Pixel TML IBIS.
+    Godziny bez zera na początku („8:00”), jak na wyświetlaczu."""
     KOL, WIER = 222, 54
     # matryce: x, y, szerokość, wysokość (w diodach), czcionka
-    POLA = {"godz": (9, 0, 35, 15, "m12"), "cel": (45, 0, 132, 15, "m12"), "kat": (178, 0, 35, 15, "m12"),
-            "r2": (0, 19, 222, 15, "m8"), "opozn": (50, 39, 34, 15, "m11"), "zegar": (182, 39, 33, 15, "m11")}
+    POLA = {"godz": (9, 0, 35, 15, "srednia"), "cel": (45, 0, 132, 15, "srednia"),
+            "kat": (178, 0, 35, 15, "srednia"), "r2": (0, 19, 222, 15, "5x7"),
+            "opozn": (50, 39, 34, 15, "ibis_cyfry"), "zegar": (182, 39, 33, 15, "ibis_cyfry")}
     CZERWONY = (255, 36, 44)
 
     def zbuduj(self, w, h):
@@ -684,7 +686,7 @@ class TablicaLedMatrix(Bazowa):
         cv.delete("all")
         cv.configure(bg="#0e0f12")
         self.R = kropki.Renderer("led", self.CZERWONY, tlo=(7, 8, 8), zgaszona=(64, 60, 58))
-        self.cz = {k: kropki.CzcionkaMatrycy(p[4]) for k, p in self.POLA.items()}
+        self.cz = {k: kropki.czcionka_pola(p[4]) for k, p in self.POLA.items()}
         # obudowa: (umowne jednostki = diody) okno 232×58 + rama
         rx, ry_g, ry_d = 22, 26, 26
         cw, ch = self.KOL + 2 * rx, self.WIER + ry_g + ry_d
