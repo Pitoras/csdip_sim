@@ -63,6 +63,20 @@ def szer_kzl(txt, n):
     return sum(f.getlength(c) for c in txt) + max(0, len(txt) - 1)
 
 
+def podziel_przez(stacje, sz1, sz2, n=8):
+    """Stacje pośrednie na dwie linijki matrycy LCD: do pierwszej tyle, ile się zmieści w sz1, reszta
+    do drugiej. Gdy i tak trzeba przewijać – po połowie. Każdą linijkę przewija się osobno."""
+    st_ = list(stacje or [])
+    if not st_:
+        return "", ""
+    n1 = 0
+    while n1 < len(st_) and szer_kzl(", ".join(st_[:n1 + 1]) + ("," if n1 + 1 < len(st_) else ""), n) <= sz1:
+        n1 += 1
+    if n1 == 0 or (len(st_) - n1 and szer_kzl(", ".join(st_[n1:]), n) > sz2):
+        n1 = max(1, (len(st_) + 1) // 2)
+    return ", ".join(st_[:n1]) + ("," if n1 < len(st_) else ""), ", ".join(st_[n1:])
+
+
 class MiaraKZL:
     """Udaje czcionkę dla zawin(): szerokość jak na matrycy LCD (z odstępami między znakami)."""
 
@@ -419,15 +433,9 @@ class TablicaLCDKraw(Bazowa):
             self._t(r.get("przew"), x, 38, Wp, 24, 16)
             y2 = T.MODUL_H
             self._t("przez/via:", x, y2 + 1, 80, 12, 8)
-            przez = ", ".join(r.get("przez") or [])
-            fnt = T.kzl(8)
-            linie = zawin(przez, fnt, Wp - 4, 2) if przez else []
-            if len(linie) == 2 and szer_kzl(linie[1], 8) > Wp - 4:
-                self._t(linie[0], x, y2 + 13, Wp, 12, 8)
-                self._t(linie[1], x, y2 + 25, Wp, 12, 8, przes=kr)
-            else:
-                for n, l in enumerate(linie):
-                    self._t(l, x, y2 + 13 + n * 12, Wp, 12, 8)
+            for n, l in enumerate(podziel_przez(r.get("przez"), Wp - 4, Wp - 4)):
+                if l:
+                    self._t(l, x, y2 + 13 + n * 12, Wp, 12, 8, przes=kr if szer_kzl(l, 8) > Wp - 4 else None)
             dol = "   ".join(list(r.get("uwagi") or []) + (["Pociąg kończy bieg"] if r.get("koncowa") else []))
             if dol:
                 M.prostokat(x, y2 + 44, Wp, 18, (255, 255, 255))
@@ -644,14 +652,7 @@ class TablicaLCD1W(Bazowa):
                 we = int(szer_kzl(et, 8)) + 4
                 self._t(et, 96, 33, we, 10, 8)
                 sz1 = sz - we
-                n1 = 0                                    # ile stacji mieści się w pierwszej linijce
-                while n1 < len(st_) and szer_kzl(", ".join(st_[:n1 + 1]) + ("," if n1 + 1 < len(st_) else ""),
-                                                 8) <= sz1:
-                    n1 += 1
-                if n1 == 0 or (len(st_) - n1 and szer_kzl(", ".join(st_[n1:]), 8) > sz):
-                    n1 = max(1, (len(st_) + 1) // 2)      # i tak trzeba przewijać – po połowie na linijkę
-                l1 = ", ".join(st_[:n1]) + ("," if n1 < len(st_) else "")
-                l2 = ", ".join(st_[n1:])
+                l1, l2 = podziel_przez(st_, sz1, sz)
                 self._t(l1, 96 + we, 33, sz1, 10, 8, przes=kr if szer_kzl(l1, 8) > sz1 else None)
                 if l2:
                     self._t(l2, 96, 43, sz, 10, 8, przes=kr if szer_kzl(l2, 8) > sz else None)
@@ -666,7 +667,8 @@ class TablicaLCD1W(Bazowa):
                 info.append(f"{ident} Opóźniony/delayed {op} min".strip())
             elif ident:
                 info.append(ident)
-            info += list(r.get("uwagi") or [])
+            # uwagi z danych bez informacji o opóźnieniu – ta jest już wyżej
+            info += [u for u in (r.get("uwagi") or []) if not (op and "późn" in u.lower())]
             if info:
                 t = "   ".join(info)
                 sz = W - 96 - 2
