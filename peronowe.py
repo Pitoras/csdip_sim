@@ -578,13 +578,16 @@ class TablicaKlapkiKraw(Bazowa):
 # ======================================================================== LCD jednowierszowy (1W)
 
 class TablicaLCD1W(Bazowa):
-    """Jednowierszowy wyświetlacz krawędziowy LCD (Kraków Lotnisko, Wieliczka): niebieska obudowa,
-    zegar analogowy po lewej, ekran 448×64: duża godzina i stacja docelowa (przewijana, gdy długa),
-    pod nią dwie linijki „przez/via”, numer pociągu w odwróconym polu i pasek z informacją
-    (opóźnienie, kończy bieg) – też przewijany. Po prawej osobne pole z symbolem linii albo opóźnieniem."""
+    """Jednowierszowy wyświetlacz krawędziowy LCD (Kraków Lotnisko, Wieliczka) – wg zdjęcia: niebieska
+    obudowa, zegar analogowy (po lewej, po prawej albo bez), ekran 448×64 z modułów:
+      • u góry duża godzina i stacja docelowa – przewijana w kółko, gdy się nie mieści,
+      • pod godziną numer pociągu w odwróconym polu („Os 33723”),
+      • obok dwie linijki „przez/via” – każda przewija się osobno, gdy się nie mieści,
+      • na samym dole odwrócony pasek: nazwa pociągu / numer linii i opóźnienie
+        („SKA 1 Opóźniony/delayed 60 min”), też przewijany. Bez przewoźnika, jak na wyświetlaczu."""
     LW, LH = 448, 64
     TLO_LCD, TXT_LCD = (34, 60, 228), (246, 248, 255)
-    PRAWE = 104                                   # szerokość prawego pola
+    STYK = 344                                    # styk modułów LCD (widoczna przerwa)
 
     def zbuduj(self, w, h):
         cv = self.cv
@@ -615,48 +618,58 @@ class TablicaLCD1W(Bazowa):
                      ostre=True)
 
     def rysuj(self):
+        import re
         M, kr = self.M, self.krok
         M.prostokat(0, 0, M.W, M.H, (0, 0, 0))
-        L = M.W - self.PRAWE - 4
+        W = M.W
         pp = self.pociagi()
         if pp:
             r = pp[0]
             self._t(r.get("godz"), 1, 0, 92, 31, 26)
-            self._t(r.get("cel"), 96, 0, L - 96, 31, 26, przes=kr)
+            cel = r.get("cel") or ""
+            sz = W - 96 - 2
+            self._t(cel, 96, 0, sz, 31, 26, przes=kr if szer_kzl(cel, 26) > sz else None)
             nr = numer(r)
-            M.prostokat(0, 33, 92, 12, (255, 255, 255))
-            self._t(nr, 2, 33, 88, 12, 8, kolor=(0, 0, 0), przes=kr if szer_kzl(nr, 8) > 88 else None)
+            M.prostokat(0, 33, 92, 11, (255, 255, 255))
+            self._t(nr, 2, 33, 88, 11, 8, kolor=(0, 0, 0), przes=kr if szer_kzl(nr, 8) > 88 else None)
+            # „przez/via”: dwie linijki, każda przewijana osobno, gdy się nie mieści
+            sz = W - 96 - 2
             if r.get("koncowa"):
-                self._t("Pociąg kończy bieg / This train terminates here", 96, 33, L - 96, 12, 8, przes=kr)
+                linie = ["Pociąg kończy bieg / This train terminates here"]
             else:
-                przez = ", ".join(r.get("przez") or [])
-                fnt = T.kzl(8)
-                linie = zawin("przez/via: " + przez, MiaraKZL(8), L - 100, 2) if przez else []
-                for n, l in enumerate(linie):
-                    self._t(l, 96, 33 + n * 10, L - 96, 11, 8,
-                            przes=kr if n == 1 and szer_kzl(l, 8) > L - 100 else None)
+                st_ = list(r.get("przez") or [])
+                linie = []
+                if st_:
+                    calosc = zawin("przez/via: " + ", ".join(st_), MiaraKZL(8), sz, 2)
+                    if len(calosc) == 2 and szer_kzl(calosc[1], 8) > sz:
+                        pol = (len(st_) + 1) // 2         # za długie – stacje po połowie na linijkę
+                        linie = ["przez/via: " + ", ".join(st_[:pol]) + ",", ", ".join(st_[pol:])]
+                    else:
+                        linie = calosc
+            for n, l in enumerate(linie):
+                self._t(l, 96, 33 + n * 10, sz, 10, 8, przes=kr if szer_kzl(l, 8) > sz else None)
+            # dolny pasek: nazwa pociągu / numer linii, opóźnienie, uwagi
             info = []
+            kat = (r.get("kat") or "").strip()
+            m = re.fullmatch(r"([A-ZŁŚ]{1,4})\s?(\d{1,3})", kat)
+            linia = f"{m.group(1)} {m.group(2)}" if m else ""
+            ident = r.get("nazwa") or linia
             op = int(r.get("opozn") or 0)
             if op:
-                info.append(f"{r.get('kat') or ''} Opóźniony/delayed {op} min".strip())
+                info.append(f"{ident} Opóźniony/delayed {op} min".strip())
+            elif ident:
+                info.append(ident)
             info += list(r.get("uwagi") or [])
             if info:
-                M.prostokat(96, 53, L - 96, 11, (255, 255, 255))
-                self._t("   ".join(info), 98, 53, L - 100, 11, 8, kolor=(0, 0, 0), przes=kr)
-            elif r.get("nazwa"):
-                self._t(r["nazwa"], 2, 49, 90, 12, 8)
-            # prawe pole: opóźnienie albo symbol linii / kategorii
-            xp = M.W - self.PRAWE
-            prawe = f"+{op}'" if op else (r.get("kat") or "")
-            self._t(prawe, xp + 2, 0, self.PRAWE - 4, 31, 26, wyr="center")
-            self._t(przewoznik_pelny(r.get("przew")), xp + 2, 36, self.PRAWE - 4, 12, 8, wyr="center",
-                    przes=kr if szer_kzl(przewoznik_pelny(r.get("przew")), 8) > self.PRAWE - 4 else None)
+                t = "   ".join(info)
+                sz = W - 96 - 2
+                M.prostokat(96, 54, sz, 10, (255, 255, 255))
+                self._t(t, 98, 54, sz - 4, 10, 8, kolor=(0, 0, 0), przes=kr if szer_kzl(t, 8) > sz - 4 else None)
         a = np.asarray(M.fb.convert("L")) > 115
         out = np.empty(a.shape + (3,), np.uint8)
         out[:] = self.TLO_LCD
         out[a] = self.TXT_LCD
-        xp = M.W - self.PRAWE - 2
-        out[:, xp:xp + 2] = (8, 12, 40)               # osobne pole po prawej
+        out[:, self.STYK:self.STYK + 1] = (14, 22, 80)   # styk modułów LCD
         M.fb = Image.fromarray(out)
 
     def odswiez(self):

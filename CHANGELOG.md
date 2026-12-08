@@ -40,6 +40,11 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Klapki: zawiasy tylko na dużych klapkach i znacznie mniejsze – nie nachodzą już na litery.
 
 ### Poprawki
+- LCD 1W wg zdjęcia z Wieliczki: bez przewoźnika i prawego pola; stacja docelowa na całą szerokość
+  (przewijana w kółko, gdy długa), każda linijka „przez/via” przewija się osobno, na dole pasek z nazwą
+  pociągu / numerem linii i opóźnieniem („SKA 1 Opóźniony/delayed 60 min”).
+- Szachownica: zmiana stylu w okienku pola nie przenosi już ustawień poprzedniego stylu (np. prędkości
+  przewijania) – nowy styl dostaje swoje domyślne.
 - LCD 1W i LCD peronowa: długie napisy (przewoźnik, numer, druga linijka „przez”) przewijają się – szerokość
   liczona z odstępami między znakami, tak jak rysuje matryca.
 - LCD 1W: „przez/via” zawija się na dwie linijki bez ucinania końca pierwszej.

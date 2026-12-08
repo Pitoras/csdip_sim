@@ -573,6 +573,7 @@ class DialogPola(tk.Toplevel):
             nowy = T.styl_dla(typ, stary) if typ != "zegar" else ("analog" if stary == "analog" else "klapki")
             self.v_styl.set(dict(style_rodzaju(typ)).get(nowy, opisy[0]))
         st = self._styl()
+        self._akt = (typ, st)
         if typ == "zegar":
             v = tk.IntVar(value=int(self.cfg["ust"].get("klapki", {}).get("dzwiek", 1)))
             if st == "klapki":
@@ -647,7 +648,9 @@ class DialogPola(tk.Toplevel):
     def _zbierz(self):
         if not self.wart:
             return
-        typ, st = self._typ(), self._styl()
+        # pola w okienku należą do rodzaju i stylu, dla których je zbudowano – nie do nowo wybranych
+        # (inaczej np. prędkość przewijania LED trafiałaby do ustawień Led-Matrix)
+        typ, st = getattr(self, "_akt", (self._typ(), self._styl()))
         for k, v in self.wart.items():
             try:
                 x = v.get()
@@ -659,10 +662,10 @@ class DialogPola(tk.Toplevel):
                 self.cfg[k] = "lista" if x == "kilka najbliższych" else "najblizszy"
             else:
                 self.cfg[k] = x
-        self.cfg["typ"], self.cfg["styl"] = typ, st
 
     def ok(self):
         self._zbierz()
+        self.cfg["typ"], self.cfg["styl"] = self._typ(), self._styl()
         try:
             self.cfg["cs"] = max(1, int(self.v_cs.get()))
             self.cfg["rs"] = max(1, int(self.v_rs.get()))
