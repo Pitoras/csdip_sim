@@ -403,8 +403,12 @@ class Tablica:
             if not moje:
                 continue
             m = moje[0]
-            p.op_p = m.get("arrivalDelayMinutes")
-            p.op_o = m.get("departureDelayMinutes")
+            # brak liczby w kolejnej odpowiedzi API nie kasuje znanego już opóźnienia (inaczej pociąg
+            # „cofałby się” do planu, a tablice i zapowiedzi skakały)
+            if m.get("arrivalDelayMinutes") is not None or p.op_p is None:
+                p.op_p = m.get("arrivalDelayMinutes")
+            if m.get("departureDelayMinutes") is not None or p.op_o is None:
+                p.op_o = m.get("departureDelayMinutes")
             p.potwierdzony = bool(m.get("isConfirmed"))
             p.odwolany = p.status == "X" or bool(m.get("isCancelled"))
             p.skr_od = p.skr_do = ""

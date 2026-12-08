@@ -43,6 +43,10 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Klapki: zawiasy tylko na dużych klapkach i znacznie mniejsze – nie nachodzą już na litery.
 
 ### Poprawki
+- Tablice peronowe nie „mrugają”: pociąg, który raz się pojawił (np. razem z zapowiedzią wjazdu), zostaje
+  do końca swojego okna, nawet gdy API w międzyczasie podniesie opóźnienie; etap „stoi” nie wraca do
+  „wjeżdża”.
+- Brak liczby opóźnienia w kolejnej odpowiedzi API nie kasuje już znanego opóźnienia pociągu.
 - Skróty nazw stacji zamieniają całe wyrazy ze wszystkimi końcówkami: „Wielkopolskie” → „Wlkp.” (nie
   „WLKP.E”), także Mazowiecka/ie, Główna/e, Wschodnie itd.; wielkość liter skrótu jak w nazwie.
 - LCD 1W: przy pociągu kończącym bieg napis „ze stacji / from” przed nazwą stacji.
