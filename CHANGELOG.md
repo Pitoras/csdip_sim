@@ -19,7 +19,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
   i pociąg czcionką 5×7 (pociąg białymi kropkami także na odjazdach), peron dużymi cyframi.
 - Led-Matrix przerobiona wg zdjęć z Krakowa Głównego (policzona kropka w kropkę): obudowa z oknem
   (śruby, zawiasy), osobne matryce – w górnym rzędzie trzy (godzina │ stacja │ kategoria), środkowy pas
-  ze stacjami pośrednimi i nazwą pociągu, dolne pola minut opóźnienia i zegara (migający dwukropek).
+  ze stacjami pośrednimi i nazwą pociągu (cała treść stale przewijana od prawej do lewej), dolne pola minut opóźnienia i zegara (migający dwukropek).
   Czcionki: górny rząd – 12 kropek z arkusza Pixel Bydgoszcz (z polskimi znakami), środkowy pas –
   podstawowa kropkowa 5×7, dolne pola – cyfry z arkusza Pixel TML IBIS.
 - Na obudowie każdej tablicy peronowej numer peronu i toru („peron 1 / platform”, „tor 11 / track”).

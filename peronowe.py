@@ -774,30 +774,33 @@ class TablicaLedMatrix(Bazowa):
             tekst("godz", self._godz(r.get("godz")), "center")
             tekst("cel", (r.get("cel") or "").upper())
             tekst("kat", (r.get("kat") or "").strip()[:4], "center")
-            # środkowy pas: stacje pośrednie (skróty jak na wyświetlaczu) i nazwa pociągu po prawej
+            # środkowy pas: cała treść (stacje pośrednie ze skrótami, nazwa pociągu) przewija się stale –
+            # wjeżdża z prawej, wyjeżdża w lewo i wraca
             f2 = self.cz["r2"]
-            pw2 = self.POLA["r2"][2]
-            nazwa = f"\"{r['nazwa'].upper()}\"" if r.get("nazwa") and not r.get("koncowa") else ""
-            szer_n = f2.szerokosc(nazwa) + 6 if nazwa else 0
-            if nazwa:
-                wstaw("r2", f2.tekst(nazwa), "right")
             if r.get("koncowa"):
-                via = "POCIĄG KOŃCZY BIEG"
+                tresc = "POCIĄG KOŃCZY BIEG"
             else:
                 via = []
                 for st_ in r.get("przez") or []:
-                    t = st_.upper()
+                    t_ = st_.upper()
                     for a_, b_ in T.SKROTY:
-                        t = t.replace(a_, b_)
-                    via.append(t)
-                via = " - ".join(via)
-            miejsce = pw2 - szer_n - 2
-            t = f2.tekst(via)
-            if t.shape[1] > miejsce:
-                t = f2.tekst("-" + via + "      ")
-                okres = t.shape[1]
-                t = np.roll(np.hstack([t, t]), -(int(p) % okres), axis=1)[:, :miejsce]
-            wstaw("r2", t)
+                        t_ = t_.replace(a_, b_)
+                    via.append(t_)
+                tresc = " - ".join(via)
+                if r.get("nazwa"):
+                    tresc = (tresc + "   " if tresc else "") + f"\"{r['nazwa'].upper()}\""
+            if tresc:
+                t = f2.tekst(tresc)
+                px, py, pw, ph, _ = self.POLA["r2"]
+                okres = pw + t.shape[1]
+                x = pw - int(p) % okres                   # lewa krawędź tekstu w polu
+                pas = np.zeros((t.shape[0], pw), bool)
+                a0, b0 = max(0, x), min(pw, x + t.shape[1])
+                if b0 > a0:
+                    pas[:, a0:b0] = t[:, a0 - x:b0 - x]
+                y = py + (ph - min(ph, t.shape[0])) // 2
+                obs = st[y:y + min(ph, t.shape[0]), px:px + pw]
+                obs[pas[:obs.shape[0]]] = K.ZAPALONA
             op = int(r.get("opozn") or 0)
             if op:
                 tekst("opozn", str(min(999, op)), "center", False)
