@@ -265,6 +265,66 @@ class Czcionka:
         return txt.rstrip()
 
 
+# ======================================================================== czcionki matryc LED (własne)
+
+_ZERO_MATRYCY = np.array([[x == "X" for x in w] for w in ".XXX. X...X X...X X...X X...X X...X .XXX.".split()])
+
+
+class CzcionkaMatrycy:
+    """Czcionki wyświetlaczy z czerwonych diod (wskaźnik krawędziowy PKP), wyprowadzone z czcionki 5×7
+    i dopasowane do zdjęć z Krakowa Głównego (liczone kropka w kropkę):
+      • „m12” – 12 kropek wysokości, pogrubiona (kreski pionowe na dwie kropki), znak 6 szer.: godzina,
+        stacja, kategoria,
+      • „m8” – standardowa 8-kropkowa, cienka, znak 6 szer.: stacje pośrednie,
+      • „m11” – 11 kropek, cienka, znak 6 szer.: cyfry minut opóźnienia i zegara.
+    Bez miejsca na akcenty nad wielkimi literami (jak na wyświetlaczu: „KRAKOW”), Ł z kreską zostaje."""
+    WZORY = {
+        "m12": {"wiersze": [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6], "kolumny": [0, 1, 2, 3, 4], "gruba": True,
+                "spacja": 4},
+        "m8": {"wiersze": [0, 1, 2, 3, 4, 4, 5, 6], "kolumny": [0, 1, 2, 2, 3, 4], "gruba": False, "spacja": 3},
+        "m11": {"wiersze": [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6], "kolumny": [0, 1, 2, 2, 3, 4], "gruba": False,
+                "spacja": 3},
+    }
+    _pamiec = {}
+
+    def __new__(cls, nazwa):
+        c = cls._pamiec.get(nazwa)
+        if c is None:
+            c = super().__new__(cls)
+            c.nazwa, c.w = nazwa, cls.WZORY[nazwa]
+            c.wys = len(c.w["wiersze"])
+            c.spacja = c.w["spacja"]
+            c.g0 = 0
+            c.znaki = {}
+            cls._pamiec[nazwa] = c
+        return c
+
+    def znak(self, c):
+        m = self.znaki.get(c)
+        if m is not None:
+            return m
+        z = c if c in ("Ł", "ł") else c.translate(_BEZ_OGONKOW)
+        g = _ZERO_MATRYCY if z == "0" else glif(z)[2:9]     # pole wielkich liter (7 wierszy); 0 bez kreski
+        m = g[np.ix_(self.w["wiersze"], self.w["kolumny"])]
+        if self.w["gruba"]:
+            # pogrubienie tylko kresek pionowych (kropka nad lub pod też świeci) – skosy zostają cienkie
+            pion = m & (np.roll(m, 1, 0) | np.roll(m, -1, 0))
+            b = np.zeros((m.shape[0], m.shape[1] + 1), bool)
+            b[:, :-1] |= m
+            b[:, 1:] |= pion
+            m = b
+        if c in (":", ".", ",", "'", "!", "|"):            # znaki wąskie – bez pustych kolumn
+            kol = np.where(m.any(0))[0]
+            if len(kol):
+                m = m[:, kol.min():kol.max() + 1]
+        self.znaki[c] = m
+        return m
+
+    szerokosc = Czcionka.szerokosc
+    tekst = Czcionka.tekst
+    dopasuj = Czcionka.dopasuj
+
+
 # ======================================================================== renderer
 
 TLO, ZGASZONA, ZAPALONA, OBROT = 0, 1, 2, 3          # stany kropek w siatce

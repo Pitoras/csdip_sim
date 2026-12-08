@@ -663,16 +663,18 @@ class TablicaLCD1W(Bazowa):
 # ======================================================================== LED-Matrix (czerwone diody)
 
 class TablicaLedMatrix(Bazowa):
-    """Wskaźnik krawędziowy z czerwonych diod (Kraków Główny, PKP PLK) – wg zdjęć: ciemna obudowa z oknem
-    za szybą (śruby u góry, zawiasy u dołu), za szybą osobne moduły matrycy:
-      • 1. pas (17 wierszy diod): godzina i stacja docelowa, kategoria przy prawej krawędzi – czcionka wysoka,
-      • 2. pas (16 wierszy, szerszy): stacje pośrednie (skrócone: WSCH., CENTR.; przewijane, gdy się nie
-        mieszczą) i nazwa pociągu w cudzysłowie po prawej – czcionka gruba,
-      • 3. rząd: nadruk „Opóźniony” │ pole minut opóźnienia │ nadruk „min” … pole z zegarem (migający dwukropek).
-    Godziny bez zera na początku („8:00”), jak na wyświetlaczu."""
-    KOL, WIER = 232, 58
-    # pola matrycy: x, y, szerokość, wysokość (w diodach)
-    POLA = {"r1": (8, 0, 216, 17), "r2": (0, 20, 232, 16), "opozn": (51, 41, 36, 16), "zegar": (189, 41, 35, 16)}
+    """Wskaźnik krawędziowy z czerwonych diod (Kraków Główny, PKP PLK) – wg zdjęć, policzony kropka w kropkę:
+    ciemna obudowa z oknem za szybą (śruby u góry, zawiasy u dołu), za szybą osobne matryce (po 15 wierszy):
+      • górny rząd – trzy matryce: godzina │ stacja docelowa │ kategoria; czcionka 12 kropek, pogrubiona,
+      • środkowy pas: stacje pośrednie (skróty WSCH., CENTR.; przewijane, gdy się nie mieszczą) i nazwa
+        pociągu w cudzysłowie po prawej; standardowa czcionka 8 kropek,
+      • dolny rząd: nadruk „Opóźniony” │ matryca minut opóźnienia │ nadruk „min” … matryca zegara
+        (migający dwukropek); cyfry 11 kropek.
+    Godziny bez zera na początku („8:00”), wielkie litery bez akcentów („KRAKOW”), jak na wyświetlaczu."""
+    KOL, WIER = 222, 54
+    # matryce: x, y, szerokość, wysokość (w diodach), czcionka
+    POLA = {"godz": (9, 0, 35, 15, "m12"), "cel": (45, 0, 132, 15, "m12"), "kat": (178, 0, 35, 15, "m12"),
+            "r2": (0, 19, 222, 15, "m8"), "opozn": (50, 39, 34, 15, "m11"), "zegar": (182, 39, 33, 15, "m11")}
     CZERWONY = (255, 36, 44)
 
     def zbuduj(self, w, h):
@@ -682,7 +684,7 @@ class TablicaLedMatrix(Bazowa):
         cv.delete("all")
         cv.configure(bg="#0e0f12")
         self.R = kropki.Renderer("led", self.CZERWONY, tlo=(7, 8, 8), zgaszona=(64, 60, 58))
-        self.f1, self.f2 = kropki.Czcionka("wysoka"), kropki.Czcionka("gruba")
+        self.cz = {k: kropki.CzcionkaMatrycy(p[4]) for k, p in self.POLA.items()}
         # obudowa: (umowne jednostki = diody) okno 232×58 + rama
         rx, ry_g, ry_d = 22, 26, 26
         cw, ch = self.KOL + 2 * rx, self.WIER + ry_g + ry_d
@@ -714,7 +716,7 @@ class TablicaLedMatrix(Bazowa):
         self.S = S
         self.item = cv.create_image(int(ex), int(ey), anchor="nw")
         # nadruki na szybie: „Opóźniony” (duże O) i „min”
-        x, y, wp, hp = self.POLA["opozn"]
+        x, y, wp, hp, _ = self.POLA["opozn"]
         yb = ey + (y + hp * 0.78) * S
         cv.create_text(ex + (x - 3) * S, yb, anchor="se", text="późniony", fill="#f4f4f2",
                        font=(ff, -max(6, int(S * 6.5)), "bold"), tags="nadruk")
@@ -725,7 +727,7 @@ class TablicaLedMatrix(Bazowa):
                        font=(ff, -max(6, int(S * 6)), "bold"), tags="nadruk")
         K = kropki
         self.tlo = np.full((self.WIER, self.KOL), K.TLO, np.int8)
-        for (px, py, pw, ph) in self.POLA.values():
+        for (px, py, pw, ph, _) in self.POLA.values():
             self.tlo[py:py + ph, px:px + pw] = K.ZGASZONA
         self.foto = None
         self._p = None
@@ -741,59 +743,62 @@ class TablicaLedMatrix(Bazowa):
         K = self.K
         st = self.tlo.copy()
 
-        def wstaw(pole, t, x=0, wyr="left"):
-            px, py, pw, ph = self.POLA[pole]
+        def wstaw(pole, t, wyr="left", x=1):
+            px, py, pw, ph, _ = self.POLA[pole]
             h = min(ph, t.shape[0])
-            y = py + (ph - h + 1) // 2
-            w = min(pw, t.shape[1])
+            y = py + (ph - h) // 2
+            w = min(pw - 2, t.shape[1])
             x0 = (pw - w) // 2 if wyr == "center" else (pw - w - 1 if wyr == "right" else x)
             obs = st[y:y + h, px + x0:px + x0 + w]
             obs[t[:h, :w]] = K.ZAPALONA
 
+        def tekst(pole, txt, wyr="left", skroty=True):
+            c = self.cz[pole]
+            pw = self.POLA[pole][2] - 2
+            wstaw(pole, c.tekst(c.dopasuj(txt, pw, T.SKROTY if skroty else ())), wyr)
+
+        # zegar: godzina bez zera, dwukropek miga co sekundę
         teraz = datetime.now()
-        zeg = f"{teraz.hour}:{teraz.minute:02d}" if teraz.second % 2 == 0 else f"{teraz.hour} {teraz.minute:02d}"
-        wstaw("zegar", self.f1.tekst(zeg), wyr="center")
+        c = self.cz["zegar"]
+        dw = c.tekst(":")
+        if teraz.second % 2:
+            dw = np.zeros_like(dw)
+        jeden = np.zeros((c.wys, 1), bool)
+        wstaw("zegar", np.hstack([c.tekst(str(teraz.hour)), jeden, dw, jeden, c.tekst(f"{teraz.minute:02d}")]),
+              "center")
         pp = self.pociagi()
         if pp:
             r = pp[0]
-            f1, f2 = self.f1, self.f2
-            kat = (r.get("kat") or "").strip()[:4]
-            szer_kat = f1.szerokosc(kat) + 4 if kat else 0
-            pw = self.POLA["r1"][2]
-            g = self._godz(r.get("godz"))
-            cel = f1.dopasuj((r.get("cel") or "").upper(), pw - f1.szerokosc(g + " ") - szer_kat - 3, T.SKROTY)
-            wstaw("r1", f1.tekst(f"{g} {cel}"), x=2)
-            if kat:
-                wstaw("r1", f1.tekst(kat), wyr="right")
-            # 2. pas: stacje pośrednie (skróty jak na wyświetlaczu) i nazwa pociągu po prawej
+            tekst("godz", self._godz(r.get("godz")), "center")
+            tekst("cel", (r.get("cel") or "").upper())
+            tekst("kat", (r.get("kat") or "").strip()[:4], "center")
+            # środkowy pas: stacje pośrednie (skróty jak na wyświetlaczu) i nazwa pociągu po prawej
+            f2 = self.cz["r2"]
             pw2 = self.POLA["r2"][2]
             nazwa = f"\"{r['nazwa'].upper()}\"" if r.get("nazwa") and not r.get("koncowa") else ""
             szer_n = f2.szerokosc(nazwa) + 6 if nazwa else 0
             if nazwa:
-                wstaw("r2", f2.tekst(nazwa), wyr="right")
+                wstaw("r2", f2.tekst(nazwa), "right")
             if r.get("koncowa"):
                 via = "POCIĄG KOŃCZY BIEG"
             else:
                 via = []
                 for st_ in r.get("przez") or []:
                     t = st_.upper()
-                    for a, b in T.SKROTY:
-                        t = t.replace(a, b)
+                    for a_, b_ in T.SKROTY:
+                        t = t.replace(a_, b_)
                     via.append(t)
                 via = " - ".join(via)
-            miejsce = pw2 - szer_n - 4
+            miejsce = pw2 - szer_n - 2
             t = f2.tekst(via)
             if t.shape[1] > miejsce:
                 t = f2.tekst("-" + via + "      ")
                 okres = t.shape[1]
                 t = np.roll(np.hstack([t, t]), -(int(p) % okres), axis=1)[:, :miejsce]
-            px, py, _, ph = self.POLA["r2"]
-            y = py + (ph - f2.wys + 1) // 2
-            obs = st[y:y + f2.wys, px + 2:px + 2 + t.shape[1]]
-            obs[t] = K.ZAPALONA
+            wstaw("r2", t)
             op = int(r.get("opozn") or 0)
             if op:
-                wstaw("opozn", f1.tekst(str(min(999, op))), wyr="center")
+                tekst("opozn", str(min(999, op)), "center", False)
         return st
 
     def odswiez(self, p=None):

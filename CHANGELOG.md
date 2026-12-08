@@ -16,10 +16,11 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Tablice peronowe **LCD 1W** (jednowierszowa, z zegarem analogowym) i **Led-Matrix** (czerwone diody).
 - FlipDot: czcionka kropkowa 5×7 w dwóch odmianach jak na zdjęciach – godzina, stacja i zegar pogrubione
   (kreski na dwie kropki), „przez” i pociąg zwykłą.
-- Led-Matrix przerobiona wg zdjęć z Krakowa Głównego: obudowa z oknem (śruby, zawiasy), osobne moduły
-  matrycy – godzina, stacja i kategoria (czcionka wysoka z arkusza), stacje pośrednie ze skrótami i nazwa
-  pociągu w cudzysłowie (czcionka gruba), pole minut opóźnienia z nadrukiem „Opóźniony … min” i pole zegara
-  z migającym dwukropkiem; godziny bez zera na początku.
+- Led-Matrix przerobiona wg zdjęć z Krakowa Głównego (policzona kropka w kropkę): obudowa z oknem
+  (śruby, zawiasy), osobne matryce – w górnym rzędzie trzy (godzina │ stacja │ kategoria), środkowy pas
+  ze stacjami pośrednimi i nazwą pociągu, dolne pola minut opóźnienia i zegara (migający dwukropek).
+  Własne czcionki matrycy: 12 kropek pogrubiona (górny rząd), standardowa 8 kropek (środkowy pas),
+  cyfry 11 kropek (dolne pola).
 - Na obudowie każdej tablicy peronowej numer peronu i toru („peron 1 / platform”, „tor 11 / track”).
 - Szachownica: pole **zegar** (klapkowy Pragotron albo analogowy) i przenoszenie tablic – przeciąganiem
   myszą albo strzałkami w okienku pola.
