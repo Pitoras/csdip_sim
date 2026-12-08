@@ -31,6 +31,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Tablica klapkowa: opcja wyłączenia zegara.
 - Peronowa klapkowa: zegar po lewej, po prawej albo bez – pola przesuwają się, bez zegara „przez”
   i uwagi są szersze (też w szachownicy).
+- LCD 1W: zegar po lewej, po prawej albo bez (pasek okna i szachownica).
 
 ### Zmiany
 - Tablica LED: przyjazdy na zielonym tle (odjazdy na niebieskim), bez widocznych styków modułów i przerw
@@ -41,6 +42,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ### Poprawki
 - LCD 1W i LCD peronowa: długie napisy (przewoźnik, numer, druga linijka „przez”) przewijają się – szerokość
   liczona z odstępami między znakami, tak jak rysuje matryca.
+- LCD 1W: „przez/via” zawija się na dwie linijki bez ucinania końca pierwszej.
 - Led-Matrix i FlipDot w małym polu (np. szachownica) nie wychodzą już poza obudowę – przy małej skali
   obraz matrycy jest dokładnie zmniejszany.
 - Własne nagrania i próbka klapki w dowolnym formacie WAV: oprócz PCM 8/16/24/32 bit także 32- i 64-bitowy

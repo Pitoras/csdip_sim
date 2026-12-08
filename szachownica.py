@@ -59,7 +59,7 @@ class Komorka:
         self.u = copy.deepcopy(T.DOMYSLNE)
         for st, wart in (cfg.get("ust") or {}).items():
             self.u.setdefault(st, {}).update(wart)
-        for k in ("peron", "tor", "peron_tryb", "tft_zegar", "klapki_zegar"):
+        for k in ("peron", "tor", "peron_tryb", "tft_zegar", "klapki_zegar", "lcd1w_zegar"):
             if k in cfg:
                 self.u[k] = cfg[k]
         self.typ = cfg.get("typ", "odjazdy")
@@ -616,8 +616,8 @@ class DialogPola(tk.Toplevel):
             wiersz("Pokaż", ttk.Combobox(self.ramka, textvariable=v_tr, state="readonly", width=20,
                                          values=("pociąg przy peronie", "kilka najbliższych")))
             self.wart.update(peron=v_p, tor=v_t, peron_tryb=v_tr)
-            if st in ("tft", "klapki"):
-                klucz, dom = ("tft_zegar", "prawy") if st == "tft" else ("klapki_zegar", "lewy")
+            if st in T.ZEGAR_STYLU:
+                klucz, dom = T.ZEGAR_STYLU[st]
                 v_z = tk.StringVar(value=self.cfg.get(klucz, dom))
                 wiersz("Zegar", ttk.Combobox(self.ramka, textvariable=v_z, state="readonly", width=8,
                                              values=("lewy", "prawy", "brak")))

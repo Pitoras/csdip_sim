@@ -63,6 +63,16 @@ def szer_kzl(txt, n):
     return sum(f.getlength(c) for c in txt) + max(0, len(txt) - 1)
 
 
+class MiaraKZL:
+    """Udaje czcionkę dla zawin(): szerokość jak na matrycy LCD (z odstępami między znakami)."""
+
+    def __init__(self, n):
+        self.n = n
+
+    def getlength(self, txt):
+        return szer_kzl(txt, self.n)
+
+
 def zawin(txt, font, maks, linie=2):
     """Podział nazwy na najwyżej `linie` wierszy mieszczących się w szerokości `maks`."""
     slowa, wyn, akt = (txt or "").split(), [], ""
@@ -581,14 +591,18 @@ class TablicaLCD1W(Bazowa):
         cv.delete("all")
         cv.configure(bg="#0e0f12")
         self.M = T.Matryca(1, 1, 2, "lcd", rozmiar=(self.LW, self.LH))
-        zeg = self.LH + 8
+        strona = self.okno.u.get("lcd1w_zegar", "lewy")          # zegar po lewej, po prawej albo bez
+        zeg = 0 if strona == "brak" else self.LH + 8
         S, ex, ey, _ = self.obudowa(w, h, zeg + self.LW, self.LH, rama=0.12, pas=0.42, kolor="#2462b8",
                                     obrys="#123a78", wnetrze="#15171b")
         self.S = max(0.5, min(12.0, S))
         r = self.LH * S * 0.44
-        cv.create_rectangle(ex, ey, ex + self.LH * S, ey + self.LH * S, fill="#202329", outline="#3a3e46")
-        self.zegar_xy = (ex + self.LH * S / 2, ey + self.LH * S / 2, r)
-        self.item = cv.create_image(int(ex + zeg * S), int(ey), anchor="nw")
+        self.zegar_xy = None
+        if strona != "brak":
+            zx = ex if strona == "lewy" else ex + (self.LW + 8) * S
+            cv.create_rectangle(zx, ey, zx + self.LH * S, ey + self.LH * S, fill="#202329", outline="#3a3e46")
+            self.zegar_xy = (zx + self.LH * S / 2, ey + self.LH * S / 2, r)
+        self.item = cv.create_image(int(ex + (zeg if strona == "lewy" else 0) * S), int(ey), anchor="nw")
         self.foto = None
         self._sek = None
         self.krok, self.t_kroku = 0, time.monotonic()
@@ -617,7 +631,7 @@ class TablicaLCD1W(Bazowa):
             else:
                 przez = ", ".join(r.get("przez") or [])
                 fnt = T.kzl(8)
-                linie = zawin("przez/via: " + przez, fnt, L - 100, 2) if przez else []
+                linie = zawin("przez/via: " + przez, MiaraKZL(8), L - 100, 2) if przez else []
                 for n, l in enumerate(linie):
                     self._t(l, 96, 33 + n * 10, L - 96, 11, 8,
                             przes=kr if n == 1 and szer_kzl(l, 8) > L - 100 else None)
@@ -660,7 +674,8 @@ class TablicaLCD1W(Bazowa):
         sek = datetime.now().second
         if sek != self._sek:
             self._sek = sek
-            T.rysuj_zegar(self.cv, *self.zegar_xy, "zegar")
+            if self.zegar_xy:
+                T.rysuj_zegar(self.cv, *self.zegar_xy, "zegar")
         t = time.monotonic()
         ks = max(50, int(self.u.get("krok_ms", 250))) / 1000
         if t - self.t_kroku >= ks:
