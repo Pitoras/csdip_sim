@@ -632,22 +632,29 @@ class TablicaLCD1W(Bazowa):
             nr = numer(r)
             M.prostokat(0, 33, 92, 11, (255, 255, 255))
             self._t(nr, 2, 33, 88, 11, 8, kolor=(0, 0, 0), przes=kr if szer_kzl(nr, 8) > 88 else None)
-            # „przez/via”: dwie linijki, każda przewijana osobno, gdy się nie mieści
+            # „przez/via”: napis stały, za nim stacje w dwóch linijkach – każda przewijana osobno, gdy się
+            # nie mieści (druga linijka zaczyna się pod napisem, jak na wyświetlaczu)
             sz = W - 96 - 2
             if r.get("koncowa"):
-                linie = ["Pociąg kończy bieg / This train terminates here"]
-            else:
-                st_ = list(r.get("przez") or [])
-                linie = []
-                if st_:
-                    calosc = zawin("przez/via: " + ", ".join(st_), MiaraKZL(8), sz, 2)
-                    if len(calosc) == 2 and szer_kzl(calosc[1], 8) > sz:
-                        pol = (len(st_) + 1) // 2         # za długie – stacje po połowie na linijkę
-                        linie = ["przez/via: " + ", ".join(st_[:pol]) + ",", ", ".join(st_[pol:])]
-                    else:
-                        linie = calosc
-            for n, l in enumerate(linie):
-                self._t(l, 96, 33 + n * 10, sz, 10, 8, przes=kr if szer_kzl(l, 8) > sz else None)
+                t = "Pociąg kończy bieg / This train terminates here"
+                self._t(t, 96, 33, sz, 10, 8, przes=kr if szer_kzl(t, 8) > sz else None)
+            elif r.get("przez"):
+                st_ = list(r["przez"])
+                et = "przez/via:"
+                we = int(szer_kzl(et, 8)) + 4
+                self._t(et, 96, 33, we, 10, 8)
+                sz1 = sz - we
+                n1 = 0                                    # ile stacji mieści się w pierwszej linijce
+                while n1 < len(st_) and szer_kzl(", ".join(st_[:n1 + 1]) + ("," if n1 + 1 < len(st_) else ""),
+                                                 8) <= sz1:
+                    n1 += 1
+                if n1 == 0 or (len(st_) - n1 and szer_kzl(", ".join(st_[n1:]), 8) > sz):
+                    n1 = max(1, (len(st_) + 1) // 2)      # i tak trzeba przewijać – po połowie na linijkę
+                l1 = ", ".join(st_[:n1]) + ("," if n1 < len(st_) else "")
+                l2 = ", ".join(st_[n1:])
+                self._t(l1, 96 + we, 33, sz1, 10, 8, przes=kr if szer_kzl(l1, 8) > sz1 else None)
+                if l2:
+                    self._t(l2, 96, 43, sz, 10, 8, przes=kr if szer_kzl(l2, 8) > sz else None)
             # dolny pasek: nazwa pociągu / numer linii, opóźnienie, uwagi
             info = []
             kat = (r.get("kat") or "").strip()

@@ -41,7 +41,8 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 
 ### Poprawki
 - LCD 1W wg zdjęcia z Wieliczki: bez przewoźnika i prawego pola; stacja docelowa na całą szerokość
-  (przewijana w kółko, gdy długa), każda linijka „przez/via” przewija się osobno, na dole pasek z nazwą
+  (przewijana w kółko, gdy długa), napis „przez/via:” stały, a stacje za nim w dwóch linijkach przewijają
+  się osobno, gdy się nie mieszczą; na dole pasek z nazwą
   pociągu / numerem linii i opóźnieniem („SKA 1 Opóźniony/delayed 60 min”).
 - Szachownica: zmiana stylu w okienku pola nie przenosi już ustawień poprzedniego stylu (np. prędkości
   przewijania) – nowy styl dostaje swoje domyślne.
