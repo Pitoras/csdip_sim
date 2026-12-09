@@ -139,7 +139,8 @@ class OknoGenerowania(tk.Toplevel):
         import live
         tablice = self._tablice_zapisane()
         zap = self._probne(tablice, z.cfg)
-        tory = {v for t in tablice for p in t.postoje.values() for v in (p.tor_p, p.tor_o, p.peron_p, p.peron_o) if v}
+        tory = {v for t in tablice for p in t.postoje.values() for v in (p.tor_p, p.tor_o) if v}
+        perony = {v for t in tablice for p in t.postoje.values() for v in (p.peron_p, p.peron_o) if v}
         st_kraj = []
         zrodla = [f"zapisane rozkłady stacji: {len(tablice)}"] if tablice else []
         if self.v_kraj.get():
@@ -147,9 +148,10 @@ class OknoGenerowania(tk.Toplevel):
                 self.app.ui(lambda: self.v_info.set("Pobieram rozkład całego kraju…"))
                 j = live.rozklad_kraju(live.Klient(z.cfg.get("api_klucz", "")),
                                        log=lambda m: self.app.ui(lambda m=m: self.v_info.set(m)))
-                zap_k, tory_k, st_kraj = live.dane_kraju(j, z.cfg)
+                zap_k, tory_k, st_kraj, perony_k = live.dane_kraju(j, z.cfg)
                 zap += zap_k
                 tory |= set(tory_k)
+                perony |= set(perony_k)
                 zrodla.insert(0, f"rozkład krajowy: {len(j.get('routes', []))} pociągów")
             except Exception as e:
                 zrodla.insert(0, f"rozkład krajowy niedostępny ({e})")
@@ -158,10 +160,10 @@ class OknoGenerowania(tk.Toplevel):
             wszystkie = set(self._wszystkie_stacje()) | set(st_kraj)
             for t in tablice:
                 wszystkie |= set(t.nazwy.values())
-            return E.lista_fragmentow(z, [], zapowiedzi=zap, pomin=wszystkie, tory=tory)
+            return E.lista_fragmentow(z, [], zapowiedzi=zap, pomin=wszystkie, tory=tory, perony=perony)
         stacje = list(dict.fromkeys(self._wszystkie_stacje() + st_kraj
                                     + [n for t in tablice for n in t.nazwy.values() if n]))
-        return E.lista_fragmentow(z, stacje, zapowiedzi=zap, tory=tory)
+        return E.lista_fragmentow(z, stacje, zapowiedzi=zap, tory=tory, perony=perony)
 
     # --- start / praca
     def start(self):

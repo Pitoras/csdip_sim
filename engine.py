@@ -1038,7 +1038,7 @@ def moduly_zdania(zd, osobne=(), kotw_poc=("pociąg",)):
 # ---------------------------------------------------------------- lista fragmentów (tryb modułowy)
 
 def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_opozn=300,
-                     zapowiedzi=(), pomin=(), max_wagon=40, tory=()):
+                     zapowiedzi=(), pomin=(), max_wagon=40, tory=(), perony=()):
     """Wszystkie fragmenty, z których tryb „moduly” skleja komunikaty: [(grupa, tekst)], bez powtórzeń.
 
     Grupy: stałe zwroty ze wzorów, pociąg i kategorie, przewoźnicy, tory/perony (wszystkie przypadki),
@@ -1169,8 +1169,10 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
         dodaj("stacje", s)
 
     # 7b. tory i perony z rozkładów (np. „2a”, „101”, „IV”) we wszystkich przypadkach
-    for war in tory:
-        tor_peron(war, KOTWICE_TOR + KOTWICE_PERON)
+    for war in tory:                     # tory – tylko formy torowe, perony – tylko peronowe
+        tor_peron(war, KOTWICE_TOR)
+    for war in perony:
+        tor_peron(war, KOTWICE_PERON)
 
     # 8. wszystko, co wystąpi w próbnych komunikatach (pociągi z rozkładu)
     stacje_l = {s.lower() for s in stacje}
@@ -1179,8 +1181,10 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
             zdania = b.buduj(zp) + b.buduj(zp, bez_grzecznosci=True)
         except Exception:
             continue
-        for war in (zp.tor, zp.peron, zp.nowy_tor, zp.nowy_peron):     # tor może się zmienić w trakcie dnia
-            tor_peron(war, KOTWICE_TOR + KOTWICE_PERON)
+        for war in (zp.tor, zp.nowy_tor):     # tor może się zmienić w trakcie dnia
+            tor_peron(war, KOTWICE_TOR)
+        for war in (zp.peron, zp.nowy_peron):
+            tor_peron(war, KOTWICE_PERON)
         nazwy_st = {x.strip().lower() for x in [zp.ze, zp.do, zp.skr_od, zp.skr_do, zp.kierunek, *(zp.przez or [])] if x}
         if scal:
             os_ = osobne_zapowiedzi(zp)

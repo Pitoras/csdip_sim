@@ -890,7 +890,7 @@ def rozklad_kraju(klient: "Klient", wymus=False, log=lambda *a: None) -> dict:
 
 
 def dane_kraju(j: dict, cfg: dict):
-    """Z rozkładu krajowego: (próbne zapowiedzi, tory i perony, nazwy stacji).
+    """Z rozkładu krajowego: (próbne zapowiedzi, tory, nazwy stacji, perony).
 
     Pociągi o tej samej kategorii, przewoźniku i nazwie dają te same frazy, więc z każdej takiej grupy
     budowany jest jeden postój; tory i perony zbierane są ze wszystkich stacji wszystkich tras."""
@@ -900,15 +900,16 @@ def dane_kraju(j: dict, cfg: dict):
     typy = {str(k): _nazwa(v) for k, v in (dc.get("stopTypes") or {}).items()}
     d = date.today()
     t = Tablica(None, 0, log=lambda *a: None)
-    tory, bylo = set(), set()
+    tory, perony, bylo = set(), set(), set()
     for r in j.get("routes", []):
         st = sorted(r.get("stations", []), key=lambda s: s.get("orderNumber", 0))
         if len(st) < 2:
             continue
         for s in st:
-            for k in ("arrivalTrack", "departureTrack", "arrivalPlatform", "departurePlatform"):
+            for k, zb in (("arrivalTrack", tory), ("departureTrack", tory),
+                          ("arrivalPlatform", perony), ("departurePlatform", perony)):
                 if s.get(k):
-                    tory.add(str(s[k]).strip())
+                    zb.add(str(s[k]).strip())
         for i in sorted({0, len(st) // 2, len(st) - 1}):
             s = st[i]
             kat = s.get("departureCommercialCategory") or s.get("arrivalCommercialCategory") \
@@ -929,4 +930,4 @@ def dane_kraju(j: dict, cfg: dict):
                 peron_o=s.get("departurePlatform") or "1", tor_o=s.get("departureTrack") or "1",
                 typ_postoju=trasa[i][2])
             t.postoje[p.klucz] = p
-    return zapowiedzi_probne(t, cfg), sorted(tory), sorted(n for n in nazwy.values() if n)
+    return zapowiedzi_probne(t, cfg), sorted(tory), sorted(n for n in nazwy.values() if n), sorted(perony)
