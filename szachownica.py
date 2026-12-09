@@ -90,6 +90,7 @@ def generuj_uklad(perony, zawartosc="oba_perony", zestaw="csdip", lcd_w="2w"):
             wiersze.append(w)
         return wiersze
 
+    import math
     najl = None
     k_min = max([2 if len(glowne) == 2 else 1] + [min(MAKS, len(t)) for _, t in grupy])
     for K in range(k_min, MAKS + 1):
@@ -97,12 +98,17 @@ def generuj_uklad(perony, zawartosc="oba_perony", zestaw="csdip", lcd_w="2w"):
         Re = len(wiersze)
         # odjazdy i przyjazdy: przy parzystej liczbie kolumn obok siebie, przy nieparzystej – jedna nad
         # drugą na całą szerokość (równe tablice)
-        Rm = 0 if not glowne else (2 if len(glowne) == 2 and K % 2 else (1 if Re <= 2 else 2))
+        # wysokość odjazdów/przyjazdów rośnie z liczbą peronów (duża stacja – dużo pociągów na liście)
+        if not glowne:
+            Rm = 0
+        elif len(glowne) == 2 and K % 2:
+            Rm = 2 * max(1, math.ceil(Re / 3))
+        else:
+            Rm = max(1, math.ceil(Re / 2))
         R = Rm + Re
         if R > MAKS:
             continue
         # okno ~16:9; tablice szersze niż wyższe – szukamy pól o proporcjach ~2,2:1, mało pustych pól
-        import math
         proporcja = (1.78 * R) / K
         puste = (R * K - Rm * K - sum(len(t) for w in wiersze for _, t in w)) / (R * K)
         koszt = abs(math.log(proporcja / 2.2)) + 0.8 * puste
@@ -135,8 +141,7 @@ def generuj_uklad(perony, zawartosc="oba_perony", zestaw="csdip", lcd_w="2w"):
             c += cs
     kl_zeg = T.ZEGAR_STYLU.get(st_kraw, (None,))[0]
     for i, w in enumerate(wiersze):
-        zajete = sum(len(t) for _, t in w)
-        c = (K - zajete) // 2                         # wiersz wyśrodkowany
+        c = 0                                         # od lewej – czyta się jak rozkład: perony rosnąco
         for p, tory in w:
             n = len(tory)
             for j, tor in enumerate(tory):
