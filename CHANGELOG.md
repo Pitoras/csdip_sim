@@ -6,6 +6,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ## Niewydane
 
 ### Nowe
+- Krawędziowa LCD 2W: zegar analogowy w miejscu jednego panelu górnego rzędu (po prawej, po lewej albo bez – domyślnie bez); w auto generowaniu szachownicy zegary symetrycznie jak przy innych krawędziowych.
 - Tablice krawędziowe: najbliższy pociąg z wolnego toru pojawia się wcześniej – przyjeżdżający do 5 min
   przed przyjazdem, zaczynający bieg (skład czekający na podstawienie) do 30 min przed odjazdem (oba
   w ustawieniach). Nigdy przed odjazdem poprzedniego pociągu z tego toru.

@@ -414,6 +414,15 @@ class TablicaLCDKraw(Bazowa):
         self.S = max(0.5, min(12.0, S))
         self.item = cv.create_image(int(ex), int(ey), anchor="nw")
         self.foto = None
+        # zegar analogowy w miejscu jednego panelu górnego rzędu (jak na peronach w Poznaniu)
+        self.zegar_str = self.okno.u.get("lcd_zegar", "brak")
+        self.zegar_xy = None
+        if self.zegar_str in ("lewy", "prawy"):
+            S_ = self.S
+            pw, ph = T.MODUL_W * S_, T.MODUL_H * S_
+            x0 = ex + (0 if self.zegar_str == "lewy" else (n - 1) * pw)
+            cv.create_rectangle(x0, ey, x0 + pw, ey + ph, fill="#3a3d44", outline="")
+            self.zegar_xy = (x0 + pw / 2, ey + ph / 2, ph * 0.40)
         self.krok, self.t_kroku = 0, time.monotonic()
         self.odswiez()
 
@@ -430,15 +439,19 @@ class TablicaLCDKraw(Bazowa):
         if pp:
             r = pp[0]
             kr = self.krok
-            self._t(r.get("godz"), 1, 0, 94, 34, 26)
-            self._t(numer(r), 1, 36, 94, 26, 16, przes=kr)
+            zeg = getattr(self, "zegar_str", "brak")
+            g0 = T.MODUL_W if zeg == "lewy" else 0           # górny rząd: panel zegara wypada z treści
+            self._t(r.get("godz"), g0 + 1, 0, 94, 34, 26)
+            self._t(numer(r), g0 + 1, 36, 94, 26, 16, przes=kr)
             x = T.MODUL_W + 4
             Wp = M.W - x - 2
+            xg = x + g0
+            Wg = Wp - (T.MODUL_W if zeg in ("lewy", "prawy") else 0)
             if r.get("koncowa"):
-                self._t("ze stacji", x, 2, 60, 12, 8)
-            self._t(r.get("cel"), x + (62 if r.get("koncowa") else 0), 0, Wp - (62 if r.get("koncowa") else 0),
+                self._t("ze stacji", xg, 2, 60, 12, 8)
+            self._t(r.get("cel"), xg + (62 if r.get("koncowa") else 0), 0, Wg - (62 if r.get("koncowa") else 0),
                     36, 26, przes=kr)
-            self._t(r.get("przew"), x, 38, Wp, 24, 16)
+            self._t(r.get("przew"), xg, 38, Wg, 24, 16)
             y2 = T.MODUL_H
             self._t("przez/via:", x, y2 + 1, 80, 12, 8)
             for n, l in enumerate(podziel_przez(r.get("przez"), Wp - 4, Wp - 4)):
@@ -470,6 +483,9 @@ class TablicaLCDKraw(Bazowa):
 
     def tik(self):
         t = time.monotonic()
+        if self.zegar_xy and datetime.now().second != getattr(self, "_sek", None):
+            self._sek = datetime.now().second
+            T.rysuj_zegar(self.cv, *self.zegar_xy, "zegar")
         ks = self.okno.u["lcd"].get("krok_ms", 150) / 1000
         if t - self.t_kroku >= ks:
             n = int((t - self.t_kroku) / ks)

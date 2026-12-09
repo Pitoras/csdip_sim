@@ -255,7 +255,7 @@ class Komorka:
         self.u = copy.deepcopy(T.DOMYSLNE)
         for st, wart in (cfg.get("ust") or {}).items():
             self.u.setdefault(st, {}).update(wart)
-        for k in ("peron", "tor", "peron_tryb", "tft_zegar", "klapki_zegar", "lcd1w_zegar",
+        for k in ("peron", "tor", "peron_tryb", "tft_zegar", "klapki_zegar", "lcd1w_zegar", "lcd_zegar",
                   "ledmatrix_przez"):
             if k in cfg:
                 self.u[k] = cfg[k]

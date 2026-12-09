@@ -30,7 +30,7 @@ PLIK_USTAWIEN = "tablice_okno.json"
 
 DOMYSLNE = {
     "styl": "led", "typ": "odjazdy", "uklad": "poziomo", "peron": "", "tor": "",
-    "peron_tryb": "najblizszy", "tft_zegar": "prawy", "klapki_zegar": "lewy", "lcd1w_zegar": "lewy",
+    "peron_tryb": "najblizszy", "tft_zegar": "prawy", "klapki_zegar": "lewy", "lcd1w_zegar": "lewy", "lcd_zegar": "brak",
     "ledmatrix_przez": "oryginalna", "tft": {},
     "klapki": {"wiersze": 12, "cel": 20, "auto": 1, "szybkosc": 9, "dzwiek": 1, "glosnosc": 60, "zegar": 1,
                "cel_peron": 0},
@@ -1428,7 +1428,8 @@ STYLE_TYPU = {"peron": ["klapki", "led", "lcd", "lcd1w", "ledmatrix", "tft"],
               "inne": ["klapki", "led", "lcd", "flipdot"]}
 ZAMIENNIKI = {"flipdot": "klapki", "lcd1w": "lcd", "ledmatrix": "led", "tft": "led"}
 # tablice peronowe z zegarem: klucz ustawienia strony zegara (lewy / prawy / brak) i wartość domyślna
-ZEGAR_STYLU = {"tft": ("tft_zegar", "prawy"), "klapki": ("klapki_zegar", "lewy"), "lcd1w": ("lcd1w_zegar", "lewy")}
+ZEGAR_STYLU = {"tft": ("tft_zegar", "prawy"), "klapki": ("klapki_zegar", "lewy"), "lcd1w": ("lcd1w_zegar", "lewy"),
+               "lcd": ("lcd_zegar", "brak")}
 # forma pola „przez” (tablice peronowe): klucz ustawienia, domyślna, wartości (zapis, napis w oknie)
 PRZEZ_STYLU = {"ledmatrix": ("ledmatrix_przez", "oryginalna",
                              (("oryginalna", "Oryginalna"), ("rozszerzona", "Rozszerzona")))}
