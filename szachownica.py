@@ -266,7 +266,7 @@ class Komorka:
         else:
             self.styl = T.styl_dla(self.typ, self.styl)
         self.u["typ"], self.u["styl"] = self.typ, self.styl
-        self.cv = tk.Canvas(okno.kontener, highlightthickness=0, bg="#0a0a0a")
+        self.cv = tk.Canvas(okno.kontener, highlightthickness=0, bg="#000000")
         self.cv.bind("<ButtonPress-1>", lambda e: okno.chwyc(cfg, e))
         self.cv.bind("<B1-Motion>", lambda e: okno.ciagnij(e))
         self.cv.bind("<ButtonRelease-1>", lambda e: okno.upusc(cfg, e))
@@ -338,7 +338,7 @@ class ZegarPola:
     def zbuduj(self, w, h):
         cv = self.cv
         cv.delete("all")
-        cv.configure(bg="#0a0a0a")
+        cv.configure(bg="#000000")
         if self.styl == "analog":
             r = min(w, h) * 0.45
             cv.create_oval(w / 2 - r * 1.06, h / 2 - r * 1.06, w / 2 + r * 1.06, h / 2 + r * 1.06, fill="#2a2d33",
@@ -400,7 +400,7 @@ class OknoSzachownicy(tk.Toplevel):
         self.app = app
         self.title("Tablice – szachownica")
         self.geometry("1400x800")
-        self.configure(bg="#0a0a0a")
+        self.configure(bg="#000000")
         self.plik = wczytaj_plik()
         # roboczy układ: zmiany (siatka, pola, generowanie) trafiają do pliku dopiero po „Zapisz”
         self.st_klucz, self.profil, self.uklad, self.zmiany = None, None, pusty_uklad(), False
@@ -438,7 +438,7 @@ class OknoSzachownicy(tk.Toplevel):
                        command=self.przebuduj, selectcolor="#444", activebackground="#333",
                        activeforeground="white", **op).pack(side="left", padx=10)
         tk.Button(self.pasek, text="Pełny ekran (F11)", command=self.pelny_ekran).pack(side="right", padx=4, pady=2)
-        self.kontener = tk.Frame(self, bg="#0a0a0a")
+        self.kontener = tk.Frame(self, bg="#000000")
         self.kontener.pack(fill="both", expand=True)
         self.kontener.bind("<Configure>", lambda e: self._pozniej())
         self.bind("<F11>", lambda e: self.pelny_ekran())

@@ -108,6 +108,9 @@ def zawin(txt, font, maks, linie=2):
     return wyn
 
 
+WYGASZONE = (22, 23, 25)       # ekran bez podświetlenia (brak treści) – czarno-szary
+
+
 class Bazowa:
     """Wspólne: dane, tryb (najbliższy / kilka najbliższych), pętla."""
 
@@ -163,7 +166,7 @@ class TablicaTFT(Bazowa):
     def zbuduj(self, w, h):
         cv = self.cv
         cv.delete("all")
-        cv.configure(bg="#0e0f12")
+        cv.configure(bg="#000000")
         zeg = self.okno.u.get("tft_zegar", "prawy")
         A = 16 / 9 + (0.5 if zeg != "brak" else 0)
         S, ex, ey, _ = self.obudowa(w, h, A * 100, 100, rama=0.05, pas=0.16, kolor="#14233c", obrys="#0a1222")
@@ -188,12 +191,13 @@ class TablicaTFT(Bazowa):
         if not hasattr(self, "ekran"):
             return
         sx, sy, W, H = self.ekran
-        im = Image.new("RGB", (W, H), GRANAT)
+        pp = self.pociagi()
+        self.tlo_ekranu = GRANAT if pp else WYGASZONE          # bez treści – podświetlenie wygaszone
+        im = Image.new("RGB", (W, H), self.tlo_ekranu)
         d = ImageDraw.Draw(im)
         for it in getattr(self, "paski", []):
             self.cv.delete(it[0])
         self.paski = []
-        pp = self.pociagi()
         bialy = (255, 255, 255)
 
         def pasek(txt, x, y, w, h, font, kolor=bialy):
@@ -284,7 +288,7 @@ class TablicaTFT(Bazowa):
             kaw = Image.new("L", (w, h), 0)
             kaw.paste(mask, (-off, 0))
             kaw.paste(mask, (tw - off, 0))
-            im = Image.new("RGB", (w, h), GRANAT)
+            im = Image.new("RGB", (w, h), getattr(self, "tlo_ekranu", GRANAT))
             im.paste(kolor, (0, 0, w, h), kaw)
             if foto is None or foto.width() != w:
                 pas[7] = foto = ImageTk.PhotoImage(im)
@@ -313,7 +317,7 @@ class TablicaLEDKraw(Bazowa):
     def zbuduj(self, w, h):
         cv = self.cv
         cv.delete("all")
-        cv.configure(bg="#0e0f12")
+        cv.configure(bg="#000000")
         self.M = T.Matryca(1, 1, 2, "led", rozmiar=(self.W, self.H))
         S, ex, ey, _ = self.obudowa(w, h, self.W, self.H, rama=10 / 256, pas=0.16, kolor="#22252b", obrys="#111")
         self.S = max(0.5, min(12.0, S))
@@ -327,9 +331,9 @@ class TablicaLEDKraw(Bazowa):
 
     def rysuj(self, p):
         M = self.M
-        M.prostokat(0, 0, M.W, M.H, GRANAT)
-        B = (255, 255, 255)
         pp = self.pociagi()
+        M.prostokat(0, 0, M.W, M.H, GRANAT if pp else WYGASZONE)
+        B = (255, 255, 255)
         d = ImageDraw.Draw(M.fb)
         if self.tryb == "lista":
             for i, r in enumerate(pp[:3]):
@@ -401,7 +405,7 @@ class TablicaLCDKraw(Bazowa):
     def zbuduj(self, w, h):
         cv = self.cv
         cv.delete("all")
-        cv.configure(bg="#0e0f12")
+        cv.configure(bg="#000000")
         n = max(3, min(8, int(self.u.get("panele_peron", 4))))
         self.M = T.Matryca(n, 4, 2, "lcd")
         self.przerwa = 8
@@ -448,7 +452,8 @@ class TablicaLCDKraw(Bazowa):
                 self._t(r["nazwa"].upper(), x, y2 + 44, Wp, 18, 8, wyr="center")
         a = np.asarray(M.fb.convert("L")) > 115
         out = np.empty(a.shape + (3,), np.uint8)
-        out[:] = self.TLO_LCD
+        M.wygaszona = not self.pociagi()          # brak treści – podświetlenie wygaszone
+        out[:] = WYGASZONE if M.wygaszona else self.TLO_LCD
         out[a] = self.TXT_LCD
         M.fb = Image.fromarray(out)
 
@@ -495,7 +500,7 @@ class TablicaKlapkiKraw(Bazowa):
     def zbuduj(self, w, h):
         cv = self.cv
         cv.delete("all")
-        cv.configure(bg="#0e0f12")
+        cv.configure(bg="#000000")
         self.n_cel = n = self.liczba_klapek(w, h)
         self.VW = max(self.VW0, int(68 + n * self.KROK_KL))
         s, ox, oy, _ = self.obudowa(w, h, self.VW, self.VH, rama=0, pas=0.15, kolor="#101010", obrys="#2a2a2a")
@@ -619,7 +624,7 @@ class TablicaLCD1W(Bazowa):
     def zbuduj(self, w, h):
         cv = self.cv
         cv.delete("all")
-        cv.configure(bg="#0e0f12")
+        cv.configure(bg="#000000")
         self.M = T.Matryca(1, 1, 2, "lcd", rozmiar=(self.LW, self.LH))
         strona = self.okno.u.get("lcd1w_zegar", "lewy")          # zegar po lewej, po prawej albo bez
         zeg = 0 if strona == "brak" else self.LH + 8
@@ -701,7 +706,8 @@ class TablicaLCD1W(Bazowa):
                 self._t(t, 98, 54, sz - 4, 10, 8, kolor=(0, 0, 0), przes=kr if szer_kzl(t, 8) > sz - 4 else None)
         a = np.asarray(M.fb.convert("L")) > 115
         out = np.empty(a.shape + (3,), np.uint8)
-        out[:] = self.TLO_LCD
+        M.wygaszona = not self.pociagi()          # brak treści – podświetlenie wygaszone
+        out[:] = WYGASZONE if M.wygaszona else self.TLO_LCD
         out[a] = self.TXT_LCD
         out[:, self.STYK:self.STYK + 1] = (14, 22, 80)   # styk modułów LCD
         M.fb = Image.fromarray(out)
@@ -757,7 +763,7 @@ class TablicaLedMatrix(Bazowa):
         self.K = kropki
         cv = self.cv
         cv.delete("all")
-        cv.configure(bg="#0e0f12")
+        cv.configure(bg="#000000")
         self.R = kropki.Renderer("led", self.CZERWONY, tlo=(7, 8, 8), zgaszona=(64, 60, 58))
         self.cz = {k: kropki.czcionka_pola(p[4]) for k, p in self.POLA.items()}
         # obudowa: (umowne jednostki = diody) okno 232×58 + rama

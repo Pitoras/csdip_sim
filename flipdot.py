@@ -110,7 +110,7 @@ class TablicaFlipDot:
     def zbuduj(self, w, h):
         cv = self.cv
         cv.delete("all")
-        cv.configure(bg="#070707")
+        cv.configure(bg="#000000")
         if self.u.get("wiersze", 0):
             n, n_cel = int(self.u["wiersze"]), int(self.u.get("cel", 16))
         else:

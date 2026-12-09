@@ -261,7 +261,7 @@ class Matryca:
         S = max(1, int(math.ceil(S - 1e-6)))
         maska = self._maska(S)
         led = self.styl == "led"
-        off = (18, 18, 24) if led else (10, 14, 40)
+        off = (18, 18, 24) if led else ((8, 8, 9) if getattr(self, "wygaszona", False) else (10, 14, 40))
         # wygaszone diody nie znikają całkiem – widać ich siatkę
         zapal = ImageChops.add(self.fb, Image.new("RGB", self.fb.size, off))
         pod_kol = (2, 2, 4)
@@ -308,7 +308,7 @@ class TablicaMatrycowa:
     def zbuduj(self, w, h):
         cv, M = self.cv, self.M
         cv.delete("all")
-        cv.configure(bg=self.tlo)
+        cv.configure(bg="#000000")                # pod tablicą czarno; obudowa tablicy w swoim kolorze
         szer = M.W + 2 * self.bok
         if not self.u["wiersze"]:
             # auto: tyle rzędów modułów, ile zmieści się w wysokości okna przy szerokości dopasowanej do okna
@@ -323,6 +323,8 @@ class TablicaMatrycowa:
         self.dx, self.dy = self.ox + self.bok * S, self.oy + self.gora * S
         self.szer = szer * S
         self.ff = rodzina_tk(cv, "Arial", "Liberation Sans", "Helvetica", "DejaVu Sans")
+        cv.create_rectangle(self.ox, self.oy, self.ox + szer * S, self.oy + wys * S, fill=self.tlo, outline="",
+                            tags="tlo")
         self.obudowa()
         self.item = cv.create_image(int(self.dx), int(self.dy), anchor="nw")
         self.foto = None
@@ -1211,7 +1213,7 @@ class TablicaKlapkowa:
     def zbuduj(self, w, h):
         cv = self.cv
         cv.delete("all")
-        cv.configure(bg="#101010")
+        cv.configure(bg="#000000")
         if self.u.get("auto", 1):
             n, self.ZNAKOW_CEL = self.dopasuj(w, h)
         else:
@@ -1482,7 +1484,7 @@ class OknoTablicy(tk.Toplevel):
             self.u["styl"] = styl
         self.u["styl"] = styl_dla(self.u["typ"], self.u["styl"])
         self.geometry("1280x720")
-        self.configure(bg="#0a0a0a")
+        self.configure(bg="#000000")
         self.minsize(480, 300)
         self.pasek = tk.Frame(self, bg="#222")
         self.pasek.pack(fill="x")
@@ -1506,7 +1508,7 @@ class OknoTablicy(tk.Toplevel):
         self.ramka_pol = tk.Frame(self.pasek, bg="#222")
         self.ramka_pol.pack(side="left")
         tk.Button(self.pasek, text="Pełny ekran (F11)", command=self.pelny_ekran).pack(side="right", padx=4, pady=2)
-        self.kontener = tk.Frame(self, bg="#0a0a0a")
+        self.kontener = tk.Frame(self, bg="#000000")
         self.kontener.pack(fill="both", expand=True)
         self.plotna = []
         self.bind("<F11>", lambda e: self.pelny_ekran())
@@ -1770,7 +1772,7 @@ class OknoTablicy(tk.Toplevel):
             cv.destroy()
         self.plotna = []
         for i in range(ile):
-            cv = tk.Canvas(self.kontener, highlightthickness=0, bg="#0a0a0a")
+            cv = tk.Canvas(self.kontener, highlightthickness=0, bg="#000000")
             if ile == 1:
                 cv.place(relx=0, rely=0, relwidth=1, relheight=1)
             elif uklad == "pionowo":

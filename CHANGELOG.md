@@ -53,6 +53,10 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - LCD 1W: zegar po lewej, po prawej albo bez (pasek okna i szachownica).
 
 ### Zmiany
+- Krawędziowe LCD, LCD 1W, LED i TFT: gdy przy torze nie ma pociągu, podświetlenie ekranu jest wygaszone
+  (czarno-szary ekran, obudowa, napisy peron/tor i zegar zostają).
+- Tło pod wszystkimi tablicami czarne (okna tablic, szachownica, strony w przeglądarce); obudowa tablicy
+  zostaje w swoim kolorze.
 - Kolejka zapowiedzi: 3 s ciszy między kolejnymi zapowiedziami (ustawienie „Odstęp między kolejnymi zapowiedziami”); czas syntezy wlicza się w odstęp, „Stop” i wyłączenie automatu działają też w trakcie odstępu.
 - Szachownica: profile układów dla stacji – „Zapisz”, „Zapisz jako…”, „Usuń profil”; lista pokazuje tylko
   profile bieżącej stacji. Zmiany na ekranie (siatka, pola, przenoszenie, auto generowanie) nie zapisują się
