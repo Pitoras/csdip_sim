@@ -4,8 +4,9 @@ kolumn / wierszy. W trybie edycji kliknięcie pola otwiera okienko wyboru tablic
 przenosi tablicę na inne pole (zajęte pole tej samej wielkości – zamiana miejscami). Oprócz tablic pole
 może zawierać zegar: klapkowy w stylu Pragotronu albo analogowy.
 
-Układy zapisują się w dane/szachownica.json – osobno dla każdej stacji (plus układ domyślny).
-Po zmianie stacji w oknie „Na żywo” szachownica sama wczytuje układ tej stacji, a dla stacji bez układu
+Układy zapisują się w dane/szachownica.json jako profile stacji („Zapisz” / „Zapisz jako…”) – zmiany
+na ekranie trafiają do pliku dopiero po zapisaniu. Po zmianie stacji w „Na żywo” szachownica wczytuje
+profil tej stacji, a dla stacji bez układu
 proponuje automatyczne wygenerowanie (generuj_uklad – odjazdy/przyjazdy + krawędziowe wszystkich peronów).
 """
 import copy
@@ -30,7 +31,8 @@ def style_rodzaju(typ):
     return [(k, dict(T.STYLE)[k]) for k in T.style_typu(typ)]
 
 
-DOMYSLNY = "(domyślny)"
+DOMYSLNY = "(domyślny)"          # tylko przy przenoszeniu starego pliku
+BEZ_STACJI = "(bez stacji)"
 MAKS = 10                    # największa siatka: 10 × 10
 
 # --- automatyczne generowanie układu dla stacji
@@ -221,17 +223,27 @@ def pusty_uklad():
 
 
 def wczytaj_plik():
-    """{"uklady": {nazwa stacji | "(domyślny)": układ}}; stary plik z jednym układem → domyślny."""
+    """{"stacje": {stacja: {"profile": {nazwa: układ}, "aktywny": nazwa}}, "auto", "generator", "bez_auto"}.
+    Stary format ({"uklady": {stacja | "(domyślny)": układ}} albo sam układ) – przenoszony do profili
+    „Podstawowy”; dawny układ domyślny trafia do „(bez stacji)”."""
     try:
         with open(f"{E.DANE}/{PLIK}", encoding="utf-8") as f:
             u = json.load(f)
     except (OSError, ValueError):
         u = {}
-    if isinstance(u, dict) and "pola" in u:
+    if not isinstance(u, dict):
+        u = {}
+    if "pola" in u:
         u = {"uklady": {DOMYSLNY: u}}
-    if not isinstance(u, dict) or not isinstance(u.get("uklady"), dict):
-        u = {"uklady": {}}
-    u["uklady"].setdefault(DOMYSLNY, pusty_uklad())
+    if isinstance(u.get("uklady"), dict):
+        st = u.setdefault("stacje", {})
+        for nazwa, uk in u.pop("uklady").items():
+            if nazwa == DOMYSLNY and not uk.get("pola"):
+                continue
+            klucz = BEZ_STACJI if nazwa == DOMYSLNY else nazwa
+            st.setdefault(klucz, {"profile": {}, "aktywny": "Podstawowy"})["profile"].setdefault("Podstawowy", uk)
+    if not isinstance(u.get("stacje"), dict):
+        u["stacje"] = {}
     return u
 
 
@@ -390,25 +402,26 @@ class OknoSzachownicy(tk.Toplevel):
         self.geometry("1400x800")
         self.configure(bg="#0a0a0a")
         self.plik = wczytaj_plik()
-        stacja = self.stacja()
-        self.nazwa = stacja if stacja in self.plik["uklady"] else DOMYSLNY
-        self.uklad = self.plik["uklady"][self.nazwa]
-        self._ost_stacja = stacja
+        # roboczy układ: zmiany (siatka, pola, generowanie) trafiają do pliku dopiero po „Zapisz”
+        self.st_klucz, self.profil, self.uklad, self.zmiany = None, None, pusty_uklad(), False
+        self._ost_stacja = self.stacja()
         self.pasek = tk.Frame(self, bg="#222")
         self.pasek.pack(fill="x")
         op = dict(bg="#222", fg="white")
-        # układy zapisane dla stacji
-        tk.Label(self.pasek, text=" układ:", **op).pack(side="left")
-        self.v_nazwa = tk.StringVar(value=self.nazwa)
-        self.cb_uklad = ttk.Combobox(self.pasek, textvariable=self.v_nazwa, state="readonly", width=24)
+        self.l_stacja = tk.Label(self.pasek, **op, font=("TkDefaultFont", 9, "bold"))
+        self.l_stacja.pack(side="left", padx=(4, 0))
+        tk.Label(self.pasek, text=" profil:", **op).pack(side="left")
+        self.v_nazwa = tk.StringVar()
+        self.cb_uklad = ttk.Combobox(self.pasek, textvariable=self.v_nazwa, state="readonly", width=20)
         self.cb_uklad.pack(side="left")
-        self.cb_uklad.bind("<<ComboboxSelected>>", lambda e: self.wczytaj(self.v_nazwa.get()))
-        self.b_zapisz = tk.Button(self.pasek, command=self.zapisz_dla_stacji)
-        self.b_zapisz.pack(side="left", padx=4, pady=2)
-        tk.Button(self.pasek, text="Usuń układ", command=self.usun_uklad).pack(side="left", pady=2)
+        self.cb_uklad.bind("<<ComboboxSelected>>", lambda e: self.wybierz_profil(self.v_nazwa.get()))
+        tk.Button(self.pasek, text="Zapisz", command=self.zapisz_profil).pack(side="left", padx=(4, 0), pady=2)
+        tk.Button(self.pasek, text="Zapisz jako…", command=self.zapisz_jako).pack(side="left", padx=2, pady=2)
+        tk.Button(self.pasek, text="Usuń profil", command=self.usun_profil).pack(side="left", pady=2)
         tk.Button(self.pasek, text="Auto generowanie", command=self.auto_generuj).pack(side="left", padx=4, pady=2)
         self.v_auto = tk.IntVar(value=int(self.plik.get("auto", 1)))
-        tk.Checkbutton(self.pasek, text="zmieniaj razem ze stacją", variable=self.v_auto, command=self.zapisz,
+        tk.Checkbutton(self.pasek, text="zmieniaj razem ze stacją", variable=self.v_auto,
+                       command=self.zapisz_ustawienia,
                        selectcolor="#444", activebackground="#333", activeforeground="white", **op) \
             .pack(side="left", padx=(6, 0))
         tk.Label(self.pasek, text="  │", bg="#222", fg="#666").pack(side="left")
@@ -438,7 +451,8 @@ class OknoSzachownicy(tk.Toplevel):
         self._po = self._petla = None
         self._t_stacji = 0
         self._pytano = None
-        self.odswiez_pasek()
+        self.zaladuj_stacje(self._ost_stacja)
+        self.v_edycja.set(0 if self.uklad["pola"] else 1)
         self.after(80, self.przebuduj)
 
     # --- pełny ekran: bez paska i bez edycji
@@ -452,43 +466,109 @@ class OknoSzachownicy(tk.Toplevel):
     def stacja(self):
         return (self.app.z.cfg.get("stacja_nazwa") or "").strip() if hasattr(self.app, "z") else ""
 
-    def odswiez_pasek(self):
-        nazwy = [DOMYSLNY] + sorted(k for k in self.plik["uklady"] if k != DOMYSLNY)
-        self.cb_uklad["values"] = nazwy
-        self.v_nazwa.set(self.nazwa)
-        st = self.stacja()
-        self.b_zapisz.configure(text=f"Zapisz dla stacji: {st}" if st else "Zapisz dla stacji (wybierz w „Na żywo”)",
-                                state="normal" if st else "disabled")
-        self.title(f"Tablice – szachownica – {self.nazwa}")
+    # --- profile układu (tylko bieżącej stacji)
+    def profile(self, utworz=False):
+        st = self.plik["stacje"].get(self.st_klucz)
+        if st is None and utworz:
+            st = self.plik["stacje"][self.st_klucz] = {"profile": {}, "aktywny": ""}
+        return st or {"profile": {}, "aktywny": ""}
 
-    def wczytaj(self, nazwa):
-        if nazwa not in self.plik["uklady"]:
-            return
-        self.nazwa = nazwa
-        self.uklad = self.plik["uklady"][nazwa]
+    def odswiez_pasek(self):
+        nazwy = sorted(self.profile()["profile"])
+        self.cb_uklad["values"] = nazwy
+        self.v_nazwa.set((self.profil or "(niezapisany)") + (" *" if self.zmiany else ""))
+        self.l_stacja.configure(text=self.st_klucz)
+        self.title(f"Tablice – szachownica – {self.st_klucz} – {self.profil or 'niezapisany'}"
+                   + (" *" if self.zmiany else ""))
+
+    def _ustaw(self, profil, uklad):
+        self.profil, self.uklad, self.zmiany = profil, copy.deepcopy(uklad), False
         self.v_w.set(self.uklad["wiersze"])
         self.v_k.set(self.uklad["kolumny"])
         self.odswiez_pasek()
-        self.zapisz()
         self.przebuduj()
 
-    def zapisz_dla_stacji(self):
-        st = self.stacja()
-        if not st:
-            return
-        self.plik["uklady"][st] = copy.deepcopy(self.uklad)
-        self.wczytaj(st)
+    def zaladuj_stacje(self, st):
+        """Profile stacji: aktywny (ostatnio wybrany) albo pierwszy; bez profili – pusty, niezapisany."""
+        self.st_klucz = st or BEZ_STACJI
+        pr = self.profile()
+        nazwa = pr.get("aktywny") if pr.get("aktywny") in pr["profile"] else next(iter(sorted(pr["profile"])), None)
+        self._ustaw(nazwa, pr["profile"][nazwa] if nazwa else pusty_uklad())
 
-    def usun_uklad(self):
-        if self.nazwa == DOMYSLNY:
-            self.plik["uklady"][DOMYSLNY] = pusty_uklad()
-            self.wczytaj(DOMYSLNY)
-            return
+    def czy_porzucic(self):
+        """Niezapisane zmiany: Tak – zapisz, Nie – porzuć, Anuluj – zostań. True, gdy można iść dalej."""
+        if not self.zmiany:
+            return True
         from tkinter import messagebox
-        if not messagebox.askyesno("Szachownica", f"Usunąć układ stacji „{self.nazwa}”?", parent=self):
+        o = messagebox.askyesnocancel("Szachownica", f"Układ „{self.profil or 'niezapisany'}” stacji "
+                                      f"{self.st_klucz} ma niezapisane zmiany. Zapisać?", parent=self)
+        if o is None:
+            return False
+        return self.zapisz_profil() if o else True
+
+    def wybierz_profil(self, nazwa):
+        pr = self.profile()["profile"]
+        if nazwa not in pr or nazwa == self.profil and not self.zmiany:
+            self.odswiez_pasek()
             return
-        del self.plik["uklady"][self.nazwa]
-        self.wczytaj(DOMYSLNY)
+        if not self.czy_porzucic():
+            self.odswiez_pasek()
+            return
+        self.profile(True)["aktywny"] = nazwa
+        self.zapisz_ustawienia()
+        self._ustaw(nazwa, pr[nazwa])
+
+    def zapisz_profil(self):
+        if not self.profil:
+            return self.zapisz_jako()
+        pr = self.profile(True)
+        pr["profile"][self.profil] = copy.deepcopy(self.uklad)
+        pr["aktywny"] = self.profil
+        self.zmiany = False
+        self.zapisz_ustawienia()
+        self.odswiez_pasek()
+        return True
+
+    def zapisz_jako(self):
+        from tkinter import simpledialog, messagebox
+        pr = self.profile()["profile"]
+        n = 1
+        while f"Profil {n}" in pr:
+            n += 1
+        nazwa = simpledialog.askstring("Zapisz jako", f"Nazwa profilu układu dla stacji {self.st_klucz}:",
+                                       initialvalue=self.profil or getattr(self, "_proponowana", "") or f"Profil {n}",
+                                       parent=self)
+        nazwa = (nazwa or "").strip()
+        if not nazwa:
+            return False
+        if nazwa in pr and nazwa != self.profil and not messagebox.askyesno(
+                "Szachownica", f"Profil „{nazwa}” już istnieje. Nadpisać?", parent=self):
+            return False
+        self.profil = nazwa
+        return self.zapisz_profil()
+
+    def usun_profil(self):
+        from tkinter import messagebox
+        if not self.profil:
+            if self.zmiany and messagebox.askyesno("Szachownica", "Porzucić niezapisany układ?", parent=self):
+                self.zmiany = False
+                self.zaladuj_stacje(self.st_klucz)
+            return
+        if not messagebox.askyesno("Szachownica", f"Usunąć profil „{self.profil}” stacji {self.st_klucz}?",
+                                   parent=self):
+            return
+        pr = self.profile(True)
+        pr["profile"].pop(self.profil, None)
+        if not pr["profile"]:
+            del self.plik["stacje"][self.st_klucz]
+        self.zmiany = False
+        self.zapisz_ustawienia()
+        self.zaladuj_stacje(self.st_klucz)
+
+    def zmieniono(self):
+        """Układ roboczy zmieniony – do zapisania przyciskiem „Zapisz” / „Zapisz jako…”."""
+        self.zmiany = True
+        self.odswiez_pasek()
 
     # --- automatyczne generowanie
     def _perony_stacji(self):
@@ -508,53 +588,57 @@ class OknoSzachownicy(tk.Toplevel):
                 messagebox.showinfo("Szachownica", "Najpierw wczytaj stację w oknie „Na żywo” – układ "
                                     "powstaje z peronów i torów jej rozkładu.", parent=self)
             return
-        if not pyt_auto and (self.plik["uklady"].get(st, {}).get("pola") or
-                             (self.nazwa == st and self.uklad.get("pola"))):
+        if st != self.st_klucz:                      # okno pokazuje inną stację (bez „zmieniaj razem ze stacją”)
+            if not self.czy_porzucic():
+                return
+            self.zaladuj_stacje(st)
+        if not pyt_auto and self.uklad.get("pola"):
             if not messagebox.askyesno("Szachownica", f"Wygenerować nowy układ dla stacji „{st}”?\n\n"
-                                       "Obecny układ tej stacji zostanie skasowany.", icon="warning", parent=self):
+                                       "Obecny układ na ekranie zostanie zastąpiony (zapisane profile zostają, "
+                                       "dopóki nie klikniesz „Zapisz”).", icon="warning", parent=self):
                 return
 
         def generuj(zaw, zes, lcd_w):
             self.plik["generator"] = {"zawartosc": zaw, "zestaw": zes, "lcd_w": lcd_w}
             uklad, uwagi = generuj_uklad(perony, zaw, zes, lcd_w)
-            self.plik["uklady"][st] = uklad
-            self.plik.setdefault("bez_auto", [])
-            if st in self.plik["bez_auto"]:
+            if st in self.plik.get("bez_auto", []):
                 self.plik["bez_auto"].remove(st)
+            self.zapisz_ustawienia()
             self.v_edycja.set(0)
-            self.wczytaj(st)
+            self._proponowana = dict(ZESTAWY)[zes].split(":")[0]
+            prof = self.profil
+            self._ustaw(prof, uklad)              # w bieżący profil (albo niezapisany) – do zapisania
+            self.zmieniono()
             if uwagi:
                 messagebox.showinfo("Szachownica", "\n".join(uwagi), parent=self)
 
         def odrzuc():                       # nie pytać więcej o tę stację
             if pyt_auto:
                 self.plik.setdefault("bez_auto", []).append(st)
-                self.zapisz()
+                self.zapisz_ustawienia()
         DialogGenerowania(self, st, generuj, odrzuc, pyt_auto)
 
     def _pytaj_o_generowanie(self):
         """Nowa stacja bez układu (i bez wcześniejszej odmowy) – propozycja wygenerowania."""
         st = self.stacja()
-        if (st and self.v_auto.get() and st not in self.plik["uklady"] and st not in self.plik.get("bez_auto", [])
+        if (st and self.v_auto.get() and st == self.st_klucz and not self.profile()["profile"] and not self.zmiany
+                and st not in self.plik.get("bez_auto", [])
                 and st != self._pytano and self._perony_stacji() is not None and not self._fs):
             self._pytano = st
             self.auto_generuj(pyt_auto=True)
 
     def sprawdz_stacje(self):
-        """Stacja zmieniona w „Na żywo” – wczytaj jej układ (jeśli jest zapisany)."""
+        """Stacja zmieniona w „Na żywo” – wczytaj jej profile (przy „zmieniaj razem ze stacją”)."""
         st = self.stacja()
-        self._pytaj_o_generowanie()
         if st != self._ost_stacja:
             self._ost_stacja = st
-            # stacja bez własnego układu – domyślny (edycje nie nadpisują układu poprzedniej stacji)
-            cel = st if st in self.plik["uklady"] else DOMYSLNY
-            if self.v_auto.get() and cel != self.nazwa:
-                self.wczytaj(cel)
-            else:
-                self.odswiez_pasek()
+            if self.v_auto.get() and (st or BEZ_STACJI) != self.st_klucz:
+                if self.czy_porzucic():
+                    self.zaladuj_stacje(st)
+        self._pytaj_o_generowanie()
 
-    def zapisz(self):
-        self.plik["uklady"][self.nazwa] = self.uklad
+    def zapisz_ustawienia(self):
+        """Zapis pliku: zapisane profile + ustawienia (bez roboczego układu)."""
         self.plik["auto"] = int(self.v_auto.get())
         try:
             E.zapisz_json(PLIK, self.plik)
@@ -573,7 +657,7 @@ class OknoSzachownicy(tk.Toplevel):
         for p in self.uklad["pola"]:
             p["rs"] = max(1, min(p.get("rs", 1), W - p["r"]))
             p["cs"] = max(1, min(p.get("cs", 1), K - p["c"]))
-        self.zapisz()
+        self.zmieniono()
         self.przebuduj()
 
     def pole_w(self, r, c):
@@ -694,7 +778,7 @@ class OknoSzachownicy(tk.Toplevel):
                 self.bell()
                 return False
         cfg["r"], cfg["c"] = r, c
-        self.zapisz()
+        self.zmieniono()
         self.przebuduj()
         return True
 
@@ -715,10 +799,12 @@ class OknoSzachownicy(tk.Toplevel):
                 (r, c) in zaj for r in range(p["r"], p["r"] + p.get("rs", 1))
                 for c in range(p["c"], p["c"] + p.get("cs", 1)))]
             self.uklad["pola"].append(cfg)
-        self.zapisz()
+        self.zmieniono()
         self.przebuduj()
 
     def zamknij(self):
+        if not self.czy_porzucic():
+            return
         if self._petla:
             self.after_cancel(self._petla)
         if self.dzwiek:
