@@ -44,6 +44,13 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - LCD 1W: zegar po lewej, po prawej albo bez (pasek okna i szachownica).
 
 ### Zmiany
+- Tryb modułów ze scalaniem: moduły kanoniczne. Każda zmienna zawsze w tej samej frazie, niezależnie od
+  wzoru: „na tor drugi”, „na torze drugim”, „z toru drugiego”, „przy peronie pierwszym”, „na peron
+  trzeci”, „o godzinie szesnastej” (+ minuty osobno), „około piętnastu minut”, „pociąg osobowy” /
+  „pociąg S9”. Słowa wzoru („wjedzie”, „planowy przyjazd”, „Opóźniony”), przewoźnik, stacje i nazwy
+  pociągów – osobne moduły. Koniec doklejania słów wzoru („wjedzie na tor drugi”, „odjedzie o godzinie
+  szesnastej dwadzieścia”) i rozbijania na drobne kawałki, gdy takiej sklejki nie było w pamięci.
+  Generator fraz tworzy dokładnie te moduły.
 - Tablice LCD (główna, peronowa, LCD 1W, w przeglądarce): domyślne przewijanie 150 ms/px (było 250).
 - Tablica LED: przyjazdy na zielonym tle (odjazdy na niebieskim), bez widocznych styków modułów i przerw
   między rzędami, wiersze naprzemiennie jaśniejsze i ciemniejsze.

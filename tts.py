@@ -564,9 +564,7 @@ class Lektor:
     def czesci(self, bud, zp):
         """Warianty komunikatu do wygłoszenia (Ipi-9 §3.18)."""
         # w trybie modułów te elementy zostają osobnymi nagraniami (powtarzają się w wielu zapowiedziach)
-        self._osobne = {x.strip().lower() for x in
-                        [zp.ze, zp.do, zp.skr_od, zp.skr_do, zp.kierunek, zp.nazwa, *(zp.przez or []),
-                         *[(g or {}).get("do", "") for g in (zp.wagony or [])]] if x}
+        self._osobne = E.osobne_zapowiedzi(zp)
         pelny = bud.buduj(zp)
         if self.cfg.get("wyswietlacze", True) or zp.typ == "wlasny":
             return [pelny]
@@ -619,52 +617,18 @@ class Lektor:
                                 int(cfg.get("pauza_zdanie_ms", 450)))
         j = []
         if cfg.get("tryb") == "moduly" and cfg.get("moduly_scalaj", True):
-            # moduły scalane umiarkowanie: krótki stały tekst (do 3 słów, np. „wjedzie na tor”,
-            # „przy peronie”) łączy się z następującą po nim zmienną („pięćdziesiąty ósmy”),
-            # kolejne zmienne razem („czwartej szesnaście”); dłuższy stały tekst („Planowy odjazd pociągu
-            # o godzinie”) zostaje osobno. Stacje i nazwy pociągów – zawsze osobne nagrania.
+            # moduły kanoniczne (E.moduly_zdania): każda zmienna zawsze w tej samej frazie, niezależnie od
+            # wzoru – „na tor drugi”, „przy peronie pierwszym”, „o godzinie szesnastej”, „około piętnastu
+            # minut”, „pociąg osobowy”; reszta wzoru, minuty, przewoźnik, stacje i nazwy – osobno.
+            # Bez rozbijania na drobniejsze kawałki, gdy frazy brak: brakująca fraza jest syntezowana raz
+            # i potem zawsze brzmi tak samo.
             osobne = getattr(self, "_osobne", set())
-            MAKS_SLOW = 3
+            kp = E.kotwice_pociagu(self.z)
+            pauzy = {"m": p_mod, ",": p_przec, ".": p_zd}
             for zd in zdania:
-                stale, zmienne = [], []            # bieżący stały tekst i zmienne doklejone do niego
-
-                def domknij(pauza):
-                    kaw = stale + zmienne
-                    if kaw:
-                        drobne = [(t, p_mod) for t in kaw]
-                        drobne[-1] = (drobne[-1][0], pauza)
-                        j.append((" ".join(kaw), pauza, drobne))
-                    stale.clear()
-                    zmienne.clear()
-                for typ, t in zd:
-                    if typ == "p":
-                        dl = p_zd if t in ".!?" else p_przec
-                        if stale or zmienne:
-                            domknij(dl)
-                        elif j:
-                            j[-1] = (j[-1][0], max(j[-1][1], dl), j[-1][2])
-                    elif t.strip().lower() in osobne:
-                        domknij(p_mod)
-                        j.append((t, p_mod, [(t, p_mod)]))
-                    elif typ == "txt":
-                        if zmienne:                  # po zmiennej zaczyna się nowy moduł
-                            domknij(p_mod)
-                        stale.append(t)
-                    else:                            # zmienna: kategoria, tor, peron, godzina…
-                        if stale and not zmienne and sum(len(x.split()) for x in stale) > MAKS_SLOW:
-                            domknij(p_mod)           # długi stały tekst – osobno
-                        zmienne.append(t)
-                domknij(p_zd)
-                if j:
-                    j[-1] = (j[-1][0], max(j[-1][1], p_zd), j[-1][2])
-            wynik = []
-            for tekst, pauza, drobne in j:
-                if len(drobne) > 1 and self.stan(tekst) == "brak" and \
-                        all(self.stan(t) != "brak" for t, _ in drobne):
-                    wynik += drobne[:-1] + [(drobne[-1][0], pauza)]
-                else:
-                    wynik.append((tekst, pauza))
-            return wynik
+                for tekst, _, pz in E.moduly_zdania(zd, osobne, kp):
+                    j.append((tekst, pauzy[pz]))
+            return j
         if cfg.get("tryb") == "moduly":
             for zd in zdania:
                 for typ, t in zd:

@@ -959,6 +959,82 @@ def wymow(tekst: str, wymowa: dict) -> str:
     return tekst
 
 
+# ---------------------------------------------------------------- moduły kanoniczne (tryb „moduły” + scalanie)
+#
+# Każda zmienna dostaje STAŁĄ frazę, niezależną od wzoru, w którym stoi: „na tor drugi”, „przy peronie
+# pierwszym”, „o godzinie szesnastej”, „około piętnastu minut”, „pociąg osobowy”. Reszta tekstu wzoru
+# („wjedzie”, „planowy przyjazd”) to osobne moduły, minuty i przewoźnik – osobne, stacje i nazwy – osobne.
+# Dzięki temu ta sama informacja zawsze brzmi z tego samego pliku, a generator fraz zna całą listę.
+
+# kotwica (koniec stałego tekstu) -> przypadek liczebnika (None – dowolna zmienna, np. kategoria)
+KOTWICE = {
+    "na tor": "m_mian", "na torze": "m_msc", "z toru": "m_dop", "po torze": "m_msc",
+    "na peron": "m_mian", "przy peronie": "m_msc", "z peronu": "m_dop",
+    "o godzinie": "z_msc", "godzina": "z_mian", "około": None,
+}
+KOTWICE_TOR = ("na tor", "na torze", "z toru", "po torze")
+KOTWICE_PERON = ("na peron", "przy peronie", "z peronu")
+
+
+def kotwice_pociagu(zasoby=None):
+    """„pociąg” i „przyśpieszony pociąg” itp. (z kategorii) – kotwice dla kategorii pociągu."""
+    k = {"pociąg"}
+    for kat in (zasoby.kategorie.values() if zasoby else ()):
+        if isinstance(kat, dict) and kat.get("przed"):
+            k.add((kat["przed"] + " pociąg").strip())
+    return k
+
+
+def osobne_zapowiedzi(zp):
+    """Elementy, które w trybie modułów zawsze są osobnymi nagraniami (stacje, nazwa pociągu)."""
+    return {x.strip().lower() for x in
+            [zp.ze, zp.do, zp.skr_od, zp.skr_do, zp.kierunek, zp.nazwa, *(zp.przez or []),
+             *[(g or {}).get("do", "") for g in (zp.wagony or [])]] if x}
+
+
+def moduly_zdania(zd, osobne=(), kotw_poc=("pociąg",)):
+    """Zdanie (tokeny) -> [(tekst, rodzaj, pauza_po)]; rodzaj: "txt" (stały tekst wzoru), "zm" (kotwica +
+    zmienna albo sama zmienna), "os" (stacja / nazwa – osobno). pauza_po: "m" (między modułami), "," lub "."."""
+    out, buf = [], []
+    kotw = sorted(list(KOTWICE) + list(kotw_poc), key=len, reverse=True)
+    wz = re.compile(r"(?:^|\s)(" + "|".join(re.escape(k) for k in kotw) + r")$", re.I)
+
+    def dodaj(t, rodzaj):
+        t = t.strip()
+        if t:
+            out.append([t, rodzaj, "m"])
+
+    def oproznij():
+        if buf:
+            dodaj(" ".join(buf), "txt")
+            buf.clear()
+    for typ, t in zd:
+        if typ == "p":
+            oproznij()
+            if out:
+                out[-1][2] = "." if t in ".!?" or out[-1][2] == "." else ","
+            continue
+        if t.strip().lower() in osobne:
+            oproznij()
+            dodaj(t, "os")
+        elif typ == "txt":
+            buf.append(t)
+        else:
+            tekst = " ".join(buf)
+            buf.clear()
+            m = wz.search(tekst)
+            if m:
+                dodaj(tekst[:m.start(1)], "txt")
+                dodaj(m.group(1) + " " + t, "zm")
+            else:
+                dodaj(tekst, "txt")
+                dodaj(t, "zm")
+    oproznij()
+    if out:
+        out[-1][2] = "."
+    return [tuple(x) for x in out]
+
+
 # ---------------------------------------------------------------- lista fragmentów (tryb modułowy)
 
 def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_opozn=300,
@@ -972,6 +1048,8 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
     pomin – teksty, których nie dodawać (np. nazwy stacji przy „bez nazw stacji”)."""
     b = Budowniczy(zasoby)
     wynik, bylo = [], set()
+    scal = zasoby.cfg.get("tryb") == "moduly" and zasoby.cfg.get("moduly_scalaj", True)
+    kp = kotwice_pociagu(zasoby)
 
     pomin = {x.strip().lower() for x in pomin if x}
 
@@ -995,14 +1073,20 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
                 w = z
                 for i, bl in enumerate(bloki):
                     w = w.replace(bl, bl[2:-2] if maska >> i & 1 else "", 1)
-                for typ, t in b.renderuj_zdanie(w, pola):
+                tok = b.renderuj_zdanie(w, pola)
+                if scal:
+                    for t, rodzaj, _ in moduly_zdania(tok, (), kp):
+                        if rodzaj == "txt" and re.search(r"[^\W\d_]", t):
+                            dodaj("zwroty", t)
+                    continue
+                for typ, t in tok:
                     if typ == "txt" and re.search(r"[^\W\d_]", t):
                         dodaj("zwroty", t)
     # zwroty siedzące w polach (gdzie, przez, przyczyna)
     for tor, peron in (("1", "1"), ("1", ""), ("", "1"), ("", "")):
         for v in b.gdzie(tor, peron).values():
             for x in v:
-                if isinstance(x, tuple) and x[0] == "txt":
+                if isinstance(x, tuple) and x[0] == "txt" and not (scal and x[1] in KOTWICE):
                     dodaj("zwroty", x[1])
     for t in ("stację", "stacje", "i", "z powodu", "z przyczyn technicznych"):
         dodaj("zwroty", t)
@@ -1018,7 +1102,13 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
             zp = Zapowiedz(typ=typ, wagony=wz, kl1=kl1, kl1_sektor=sek, przesylki="5")
             zd, pz = zdania_zestawienia(zp)
             for z in zd:
-                for typ_t, t in b.renderuj_zdanie(z, {k: [zn] for k in pz}):
+                tok = b.renderuj_zdanie(z, {k: [zn] for k in pz})
+                if scal:
+                    for t, rodzaj, _ in moduly_zdania(tok, (), kp):
+                        if rodzaj == "txt":
+                            dodaj("zestawienie składu", t)
+                    continue
+                for typ_t, t in tok:
                     if typ_t == "txt":
                         dodaj("zestawienie składu", t)
     for n in range(1, max_wagon + 1):
@@ -1031,7 +1121,16 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
     for k, kat in zasoby.kategorie.items():
         if k.startswith("_") or not isinstance(kat, dict):
             continue
-        if kat.get("linia") or re.fullmatch(r"[A-ZŁŚ]{1,3}\d{1,3}[a-zA-Z]?", k) or k in LINIE_BEZ_NUMERU:
+        linia = kat.get("linia") or re.fullmatch(r"[A-ZŁŚ]{1,3}\d{1,3}[a-zA-Z]?", k) or k in LINIE_BEZ_NUMERU
+        if scal:
+            if linia:
+                dodaj("pociąg i kategorie", "pociąg " + k)
+            elif kat.get("mowa"):
+                dodaj("pociąg i kategorie", (kat.get("przed", "") + " pociąg " + kat["mowa"]).strip())
+            else:
+                dodaj("pociąg i kategorie", (kat.get("przed", "") + " pociąg").strip())
+            continue
+        if linia:
             dodaj("pociąg i kategorie", k)
         dodaj("pociąg i kategorie", (kat.get("przed", "") + " pociąg").strip())
         dodaj("pociąg i kategorie", kat.get("mowa"))
@@ -1040,24 +1139,28 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
             dodaj("przewoźnicy", p)
 
     # 3. tory i perony we wszystkich przypadkach, w jakich występują we wzorach
+    def tor_peron(war, kotwice, grupa="tory i perony"):
+        for k in kotwice:
+            v = S.numer_toru(war, KOTWICE[k])
+            if v:
+                dodaj(grupa, f"{k} {v}" if scal else v)
     for n in range(1, max_tor + 1):
-        for przyp in ("m_mian", "m_dop", "m_msc"):
-            dodaj("tory i perony", S.porzadkowy(n, przyp))
+        tor_peron(str(n), KOTWICE_TOR)
     for n in range(1, max_peron + 1):
-        for przyp in ("m_mian", "m_dop", "m_msc"):
-            dodaj("tory i perony", S.porzadkowy(n, przyp))
+        tor_peron(str(n), KOTWICE_PERON)
 
     # 4. godziny („o godzinie dwunastej”, „godzina dwunasta”) i minuty
     for h in range(24):
-        for przyp in ("z_msc", "z_mian"):
-            dodaj("godziny", S.godzina(h, 0, przyp)[0])
+        for k in ("o godzinie", "godzina"):
+            g = S.godzina(h, 0, KOTWICE[k])[0]
+            dodaj("godziny", f"{k} {g}" if scal else g)
     for m in range(60):
         dodaj("minuty", S.godzina(1, m)[1])
 
     # 5. opóźnienia „około … minut”
     krok = int(zasoby.cfg.get("krok_opoznienia", 5) or 5)
     for m in range(krok, max_opozn + 1, max(1, krok)):
-        dodaj("opóźnienia", S.okolo_minut(m))
+        dodaj("opóźnienia", ("około " if scal else "") + S.okolo_minut(m))
 
     # 6. przyczyny, 7. stacje
     for p in PRZYCZYNY:
@@ -1067,8 +1170,7 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
 
     # 7b. tory i perony z rozkładów (np. „2a”, „101”, „IV”) we wszystkich przypadkach
     for war in tory:
-        for przyp in ("m_mian", "m_dop", "m_msc"):
-            dodaj("tory i perony", S.numer_toru(war, przyp))
+        tor_peron(war, KOTWICE_TOR + KOTWICE_PERON)
 
     # 8. wszystko, co wystąpi w próbnych komunikatach (pociągi z rozkładu)
     stacje_l = {s.lower() for s in stacje}
@@ -1078,9 +1180,22 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
         except Exception:
             continue
         for war in (zp.tor, zp.peron, zp.nowy_tor, zp.nowy_peron):     # tor może się zmienić w trakcie dnia
-            for przyp in ("m_mian", "m_dop", "m_msc"):
-                dodaj("tory i perony", S.numer_toru(war, przyp))
+            tor_peron(war, KOTWICE_TOR + KOTWICE_PERON)
         nazwy_st = {x.strip().lower() for x in [zp.ze, zp.do, zp.skr_od, zp.skr_do, zp.kierunek, *(zp.przez or [])] if x}
+        if scal:
+            os_ = osobne_zapowiedzi(zp)
+            for zd in zdania:
+                for t, rodzaj, _ in moduly_zdania(zd, os_, kp):
+                    tl = t.strip().lower()
+                    if tl in nazwy_st or tl in stacje_l:
+                        dodaj("stacje", t)
+                    elif zp.nazwa and tl == zp.nazwa.strip().lower():
+                        dodaj("nazwy pociągów", t)
+                    elif rodzaj == "txt":
+                        dodaj("zwroty", t)
+                    else:
+                        dodaj("pociągi z rozkładu", t)
+            continue
         for zd in zdania:
             for typ_t, t in zd:
                 if typ_t == "p":
