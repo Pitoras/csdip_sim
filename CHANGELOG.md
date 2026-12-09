@@ -52,8 +52,9 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ### Zmiany
 - Szachownica: profile układów dla stacji – „Zapisz”, „Zapisz jako…”, „Usuń profil”; lista pokazuje tylko
   profile bieżącej stacji. Zmiany na ekranie (siatka, pola, przenoszenie, auto generowanie) nie zapisują się
-  same – tytuł okna i nazwa profilu dostają „*”, a przy zmianie profilu/stacji i zamknięciu okna program
-  pyta o zapis. Stare układy przenoszone do profilu „Podstawowy”.
+  same – tytuł okna i nazwa profilu dostają „*”; przy zmianie profilu i zamknięciu okna program pyta
+  o zapis. Zmiana stacji nigdy nie jest blokowana: niezapisany układ czeka w pamięci i wraca po powrocie
+  na tamtą stację. Stare układy przenoszone do profilu „Podstawowy”.
 - Tryb modułów ze scalaniem: moduły kanoniczne. Każda zmienna zawsze w tej samej frazie, niezależnie od
   wzoru: „na tor drugi”, „na torze drugim”, „z toru drugiego”, „przy peronie pierwszym”, „na peron
   trzeci”, „o godzinie szesnastej” (+ minuty osobno), „około piętnastu minut”, „pociąg osobowy” /

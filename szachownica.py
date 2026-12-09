@@ -450,7 +450,8 @@ class OknoSzachownicy(tk.Toplevel):
         self.puste = []
         self._po = self._petla = None
         self._t_stacji = 0
-        self._pytano = None
+        self._robocze = {}               # stacja -> (profil, układ) z niezapisanymi zmianami (do końca sesji)
+        self._pytane = set()             # stacje, dla których w tej sesji proponowano generowanie
         self.zaladuj_stacje(self._ost_stacja)
         self.v_edycja.set(0 if self.uklad["pola"] else 1)
         self.after(80, self.przebuduj)
@@ -489,8 +490,16 @@ class OknoSzachownicy(tk.Toplevel):
         self.przebuduj()
 
     def zaladuj_stacje(self, st):
-        """Profile stacji: aktywny (ostatnio wybrany) albo pierwszy; bez profili – pusty, niezapisany."""
+        """Profile stacji: aktywny (ostatnio wybrany) albo pierwszy; bez profili – pusty, niezapisany.
+        Niezapisane zmiany bieżącej stacji odkładane są do pamięci i wracają po powrocie na nią."""
+        if self.st_klucz and self.zmiany:
+            self._robocze[self.st_klucz] = (self.profil, copy.deepcopy(self.uklad))
         self.st_klucz = st or BEZ_STACJI
+        if self.st_klucz in self._robocze:
+            profil, uklad = self._robocze.pop(self.st_klucz)
+            self._ustaw(profil, uklad)
+            self.zmieniono()
+            return
         pr = self.profile()
         nazwa = pr.get("aktywny") if pr.get("aktywny") in pr["profile"] else next(iter(sorted(pr["profile"])), None)
         self._ustaw(nazwa, pr["profile"][nazwa] if nazwa else pusty_uklad())
@@ -525,6 +534,7 @@ class OknoSzachownicy(tk.Toplevel):
         pr["profile"][self.profil] = copy.deepcopy(self.uklad)
         pr["aktywny"] = self.profil
         self.zmiany = False
+        self._robocze.pop(self.st_klucz, None)
         self.zapisz_ustawienia()
         self.odswiez_pasek()
         return True
@@ -623,21 +633,27 @@ class OknoSzachownicy(tk.Toplevel):
         st = self.stacja()
         if (st and self.v_auto.get() and st == self.st_klucz and not self.profile()["profile"] and not self.zmiany
                 and st not in self.plik.get("bez_auto", [])
-                and st != self._pytano and self._perony_stacji() is not None and not self._fs):
-            self._pytano = st
+                and st not in self._pytane and self._perony_stacji() is not None and not self._fs):
+            self._pytane.add(st)
             self.auto_generuj(pyt_auto=True)
 
     def sprawdz_stacje(self):
         """Stacja zmieniona w „Na żywo” – wczytaj jej profile (przy „zmieniaj razem ze stacją”)."""
+        # sprawdzamy STAN, nie samą chwilę zmiany: jeśli przełączenie się nie udało (błąd, otwarte okienko),
+        # następny obieg spróbuje znowu. Niezapisany układ poprzedniej stacji nie blokuje przełączenia –
+        # czeka w pamięci (zaladuj_stacje) i wraca po powrocie na tamtą stację.
         st = self.stacja()
+        cel = st or BEZ_STACJI
         if st != self._ost_stacja:
             self._ost_stacja = st
-            if self.v_auto.get() and (st or BEZ_STACJI) != self.st_klucz:
-                if self.czy_porzucic():
-                    self.zaladuj_stacje(st)
+        if self.v_auto.get() and cel != self.st_klucz and not self.grab_current():
+            self.zaladuj_stacje(st)
         self._pytaj_o_generowanie()
 
     def zapisz_ustawienia(self):
+        self._zapisz_plik()
+
+    def _zapisz_plik(self):
         """Zapis pliku: zapisane profile + ustawienia (bez roboczego układu)."""
         self.plik["auto"] = int(self.v_auto.get())
         try:
@@ -803,8 +819,16 @@ class OknoSzachownicy(tk.Toplevel):
         self.przebuduj()
 
     def zamknij(self):
-        if not self.czy_porzucic():
-            return
+        niezap = sorted(set(self._robocze) | ({self.st_klucz} if self.zmiany else set()))
+        if niezap:
+            from tkinter import messagebox
+            o = messagebox.askyesnocancel("Szachownica", "Niezapisane układy stacji: " + ", ".join(niezap) +
+                                          (f".\n\nZapisać układ stacji {self.st_klucz}?" if self.zmiany else
+                                           ".\n\nZamknąć bez zapisywania?"), parent=self)
+            if o is None or (not self.zmiany and not o):
+                return
+            if self.zmiany and o and not self.zapisz_profil():
+                return
         if self._petla:
             self.after_cancel(self._petla)
         if self.dzwiek:
