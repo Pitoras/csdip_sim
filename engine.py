@@ -450,6 +450,7 @@ DOMYSLNA_KONFIG = {
     "gong_plik": "",
     "wyswietlacze": True,          # Ipi-9 §3.18: z wyświetlaczami 1×, bez – 2× (pierwszy bez zwrotów grzeczn.)
     "pauza_powtorzenie_ms": 1500,
+    "odstep_zapowiedzi_s": 3,      # cisza między kolejnymi zapowiedziami z kolejki
     "glosnosc_noc_proc": 60,       # Ipi-9 §3.9: 22:00–6:00 ciszej
     # treść
     "przez_ile": 3,

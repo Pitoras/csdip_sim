@@ -53,6 +53,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - LCD 1W: zegar po lewej, po prawej albo bez (pasek okna i szachownica).
 
 ### Zmiany
+- Kolejka zapowiedzi: 3 s ciszy między kolejnymi zapowiedziami (ustawienie „Odstęp między kolejnymi zapowiedziami”); czas syntezy wlicza się w odstęp, „Stop” i wyłączenie automatu działają też w trakcie odstępu.
 - Szachownica: profile układów dla stacji – „Zapisz”, „Zapisz jako…”, „Usuń profil”; lista pokazuje tylko
   profile bieżącej stacji. Zmiany na ekranie (siatka, pola, przenoszenie, auto generowanie) nie zapisują się
   same – tytuł okna i nazwa profilu dostają „*”; przy zmianie profilu i zamknięciu okna program pyta

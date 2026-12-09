@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import traceback
 import webbrowser
 
@@ -55,6 +56,20 @@ class Glosnik(threading.Thread):
         self.app = app
         self.q = queue.Queue()
         self.odtw = A.Odtwarzacz()
+        self._koniec = 0.0                 # chwila końca ostatniej zapowiedzi (time.monotonic)
+        self._stop = threading.Event()
+
+    def _odczekaj(self):
+        """Odstęp od poprzedniej zapowiedzi (odstep_zapowiedzi_s); synteza, która trwała, wlicza się w odstęp.
+        Przerywane przez stop()."""
+        try:
+            odst = float(self.app.z.cfg.get("odstep_zapowiedzi_s", 3) or 0)
+        except (TypeError, ValueError):
+            odst = 3.0
+        zostalo = self._koniec + odst - time.monotonic()
+        if zostalo > 0:
+            self._stop.clear()
+            self._stop.wait(zostalo)
 
     def _sprawdz(self, waznosc, opis, fn):
         """Ważność zapowiedzi z kolejki: (opis, fn) do wygłoszenia albo None, gdy już nieaktualna."""
@@ -95,8 +110,15 @@ class Glosnik(threading.Thread):
                 self.app.ui(lambda t=tekst, o=opis: self.app.dziennik(f"▶ {o}: {t}"))
                 self.app.ui(lambda o=opis: self.app.status(f"Mówię: {o}"))
                 self.app.ui(lambda k=klucz: self.app.mowi(k))
+                self._anuluj = False
+                self._odczekaj()
+                if self._anuluj:                  # „Stop” w trakcie odstępu – ta też nie leci
+                    continue
+                if waznosc is not None and self._sprawdz(waznosc, opis, fn) is None:
+                    continue                      # np. automat wyłączony w trakcie odstępu
                 self.teraz_auto = auto
                 self.odtw.graj(a)
+                self._koniec = time.monotonic()
             except Exception as e:
                 traceback.print_exc()
                 msg = f"{type(e).__name__}: {e}"
@@ -128,6 +150,7 @@ class Glosnik(threading.Thread):
             pass
         for el in zostaw:
             self.q.put(el)
+        self._stop.set()
         if getattr(self, "teraz_auto", False):
             self.odtw.stop()
             n += 1
@@ -139,6 +162,8 @@ class Glosnik(threading.Thread):
                 self.q.get_nowait()
         except queue.Empty:
             pass
+        self._anuluj = True
+        self._stop.set()
         self.odtw.stop()
 
 
@@ -1032,6 +1057,7 @@ class Ustawienia(tk.Toplevel):
             ("wyswietlacze", "Stacja ma wyświetlacze – komunikat 1× (bez: 2×, pierwszy bez zwrotów grzeczn.)",
              "bool", 0),
             ("pauza_powtorzenie_ms", "Pauza między powtórzeniami [ms]", "int", 6),
+            ("odstep_zapowiedzi_s", "Odstęp między kolejnymi zapowiedziami z kolejki [s]", "int", 4),
             ("glosnosc_noc_proc", "Głośność 22:00–6:00 [%]", "int", 5),
             ("jeden_peron", "Stacja z jednym peronem (bez numeru peronu)", "bool", 0),
             ("jeden_tor", "Peron z jednym torem (bez numeru toru)", "bool", 0),
