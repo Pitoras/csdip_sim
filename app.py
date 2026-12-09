@@ -1049,7 +1049,7 @@ class Ustawienia(tk.Toplevel):
             ("auto_wjazd_min", "Wjazd: ile minut przed przyjazdem (2–5)", "int", 4),
             ("auto_poczatkowa_min", "Stacja początkowa: wjazd ile minut przed odjazdem", "int", 4),
             ("peron_wczesniej_min", "Tablice krawędziowe: pokazuj najbliższy pociąg z toru do tylu minut "
-             "wcześniej, jeśli tor jest wolny (0 – tylko od zapowiedzi wjazdu)", "int", 4),
+             "przed wjazdem (podstawieniem), jeśli tor jest wolny (0 – tylko od zapowiedzi wjazdu)", "int", 4),
             ("auto_odjazd_min", "Odjazd: ile minut przed (0,5–2)", "int", 4),
             ("auto_odjazd_posrednia", "Odjazd na stacji pośredniej (przy postoju ≥ 5 min)", "bool", 0),
             ("auto_postoj_min", "Postój: zapowiadaj, gdy dłuższy niż [min] (0 = nie)", "int", 4),

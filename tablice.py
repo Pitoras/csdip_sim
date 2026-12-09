@@ -204,8 +204,8 @@ def wszystkie_perony(tablica):
 
 def peronowe(tablica, cfg, teraz=None):
     """Pociągi, które właśnie wjeżdżają albo stoją przy peronach, i lista peronów z torami.
-    Oczekuje: najbliższy pociąg z wolnego toru – do peron_wczesniej_min przed przyjazdem/odjazdem
-    (np. skład czekający na podstawienie), nie wcześniej niż odjedzie poprzedni z tego toru.
+    Oczekuje: najbliższy pociąg z wolnego toru – do peron_wczesniej_min przed wjazdem (przyjazdem, na stacji
+    początkowej przed podstawieniem), nie wcześniej niż odjedzie poprzedni z tego toru.
     Wjeżdża: od chwili zapowiedzi wjazdu (auto_wjazd_min przed rzeczywistym przyjazdem) do przyjazdu;
     stoi: od przyjazdu do rzeczywistego odjazdu. Stacja początkowa – od podstawienia
     (auto_poczatkowa_min przed odjazdem); kończący bieg – jeszcze 3 min po przyjeździe.
@@ -226,8 +226,8 @@ def peronowe(tablica, cfg, teraz=None):
     def okno(q, koncowa):
         """(od, do, przyjazd, chwila odniesienia) okna pociągu przy peronie albo None."""
         rp_, ro_ = q.rzecz_przyj(), q.rzecz_odj()
-        if q.rola == "poczatkowa":
-            return (ro_ - pocz, ro_, ro_, ro_) if ro_ else None
+        if q.rola == "poczatkowa":                # chwila „wjazdu” = podstawienie składu
+            return (ro_ - pocz, ro_, ro_, ro_ - pocz) if ro_ else None
         if koncowa:
             return (rp_ - wj, rp_ + timedelta(minutes=3), rp_, rp_) if rp_ else None
         return (rp_ - wj, ro_, rp_, rp_) if rp_ and ro_ else None
@@ -256,8 +256,8 @@ def peronowe(tablica, cfg, teraz=None):
         kandydaci.append((p, per, tor, koncowa, ok, okno(pp, koncowa) if pp else None))
 
     # wcześniejsze wystawienie: najbliższy pociąg z toru pojawia się już wtedy, gdy tor jest wolny (poprzedni
-    # odjechał), nie wcześniej niż „peron_wczesniej_min” przed przyjazdem/odjazdem – np. skład czekający
-    # na podstawienie na stacji początkowej. Nie dotyczy pociągów, które kolidują z poprzednim na torze.
+    # odjechał), nie wcześniej niż „peron_wczesniej_min” przed wjazdem (przyjazdem; na stacji początkowej –
+    # przed podstawieniem). Nie dotyczy pociągów, które kolidują z poprzednim na torze.
     poczatek = {}
     if wczesniej:
         tory_kand = {}

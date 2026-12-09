@@ -464,7 +464,7 @@ DOMYSLNA_KONFIG = {
     # automat (Ipi-9 §3 ust. 10, 15–17)
     "auto_wjazd_min": 3,
     "auto_poczatkowa_min": 10,
-    "peron_wczesniej_min": 30,     # tablice krawędziowe: najbliższy pociąg z toru – do tylu minut wcześniej, gdy tor wolny
+    "peron_wczesniej_min": 5,      # tablice krawędziowe: najbliższy pociąg z toru – do tylu minut przed wjazdem, gdy tor wolny
     "auto_odjazd_min": 1,
     "auto_odjazd_posrednia": True,
     "auto_postoj_min": 5,
@@ -527,6 +527,8 @@ class Zasoby:
 
     def przeladuj(self):
         self.cfg = _wczytaj_json("konfiguracja.json", DOMYSLNA_KONFIG)
+        if self.cfg.get("peron_wczesniej_min") == 30:     # dawna domyślna (liczona od odjazdu) – teraz 5 przed wjazdem
+            self.cfg["peron_wczesniej_min"] = 5
         self.szablony = _wczytaj_json("szablony.json", DOMYSLNE_SZABLONY, WERSJA_SZABLONOW)
         self.kategorie = _wczytaj_json("kategorie.json", DOMYSLNE_KATEGORIE, WERSJA_KATEGORII)
         self.przewoznicy = _wczytaj_json("przewoznicy.json", DOMYSLNI_PRZEWOZNICY)
