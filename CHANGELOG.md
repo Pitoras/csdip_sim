@@ -6,6 +6,12 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ## Niewydane
 
 ### Nowe
+- Szachownica: siatka do 10 × 10 i „Auto generowanie” układu dla stacji. Do wyboru zawartość (odjazdy,
+  przyjazdy i wszystkie perony / odjazdy i perony / tylko odjazdy i przyjazdy / tylko perony) i styl
+  (CSDIP: LED + TFT, Modernizacja: LCD + krawędziowe LCD 1W lub 2W, Klapki, FlipDot + Led-Matrix).
+  Krawędziowe wg peronów rosnąco, tablice jednego peronu obok siebie, zegary symetrycznie (lewa połowa
+  peronu – po lewej, prawa – po prawej); odjazdy i przyjazdy obok siebie albo jedna nad drugą. Dla nowej
+  stacji bez układu generowanie proponowane samo (można odmówić – więcej nie pyta o tę stację).
 - Lista na żywo: wiersz pociągu, którego zapowiedź właśnie leci z głośnika, jest lekko podświetlony i pisany kursywą.
 - Led-Matrix (tablica peronowa): wybór formy pola „przez”. „Oryginalna” (domyślna) – stała, jak na
   prawdziwym wyświetlaczu: `- POZNAŃ, ŁÓDŹ   "NAZWA"`, same miejscowości (bez Główny, Zachodni…),

@@ -5,7 +5,8 @@ przenosi tablicę na inne pole (zajęte pole tej samej wielkości – zamiana mi
 może zawierać zegar: klapkowy w stylu Pragotronu albo analogowy.
 
 Układy zapisują się w dane/szachownica.json – osobno dla każdej stacji (plus układ domyślny).
-Po zmianie stacji w oknie „Na żywo” szachownica sama wczytuje układ tej stacji.
+Po zmianie stacji w oknie „Na żywo” szachownica sama wczytuje układ tej stacji, a dla stacji bez układu
+proponuje automatyczne wygenerowanie (generuj_uklad – odjazdy/przyjazdy + krawędziowe wszystkich peronów).
 """
 import copy
 import json
@@ -30,6 +31,184 @@ def style_rodzaju(typ):
 
 
 DOMYSLNY = "(domyślny)"
+MAKS = 10                    # największa siatka: 10 × 10
+
+# --- automatyczne generowanie układu dla stacji
+ZAWARTOSC = [("oba_perony", "Odjazdy, przyjazdy i wszystkie perony"),
+             ("odj_perony", "Odjazdy i wszystkie perony"),
+             ("oba", "Tylko odjazdy i przyjazdy"),
+             ("perony", "Tylko wszystkie perony")]
+ZESTAWY = [("csdip", "CSDIP: LED i TFT"),
+           ("modern", "Modernizacja: LCD, krawędziowe LCD 1W / 2W"),
+           ("klapki", "Klapki"),
+           ("flipdot", "FlipDot + Led-Matrix")]
+# zestaw -> (styl tablic odjazdów/przyjazdów, styl krawędziowych)
+STYLE_ZESTAWU = {"csdip": ("led", "tft"), "modern": ("lcd", "lcd"), "klapki": ("klapki", "klapki"),
+                 "flipdot": ("flipdot", "ledmatrix")}
+
+
+def _nat(x):
+    """Klucz sortowania „naturalnego”: 2 < 2a < 10."""
+    import re
+    m = re.match(r"(\d+)(.*)", str(x))
+    return (0, int(m.group(1)), m.group(2)) if m else (1, 0, str(x))
+
+
+def generuj_uklad(perony, zawartosc="oba_perony", zestaw="csdip", lcd_w="2w"):
+    """Układ szachownicy dla stacji. perony: {peron: {tory}}. Zwraca (układ, uwagi).
+
+    Krawędziowe jednego peronu leżą obok siebie w poziomie (peron nie jest dzielony między wiersze, jeśli
+    się da), perony rosnąco; zegary na krawędziowych symetrycznie – lewa połowa peronu z zegarem po lewej,
+    prawa po prawej. Odjazdy i przyjazdy obok siebie nad krawędziowymi."""
+    st_glowne, st_kraw = STYLE_ZESTAWU[zestaw]
+    if zestaw == "modern" and lcd_w == "1w":
+        st_kraw = "lcd1w"
+    glowne = {"oba_perony": ["odjazdy", "przyjazdy"], "odj_perony": ["odjazdy"], "oba": ["odjazdy", "przyjazdy"],
+              "perony": []}[zawartosc]
+    uwagi = []
+    grupy = []
+    if zawartosc != "oba":
+        for p in sorted(perony, key=_nat):
+            tory = sorted({t for t in perony[p] if t}, key=_nat) or [""]
+            grupy.append((p, tory))
+        if not grupy:
+            uwagi.append("brak peronów w rozkładzie stacji – bez tablic krawędziowych")
+    if not grupy and not glowne:
+        return pusty_uklad(), uwagi
+
+    def pakuj(K):
+        """Perony w wiersze po kolei, peronu nie dzielimy (chyba że ma więcej krawędzi niż kolumn)."""
+        wiersze, w = [], []
+        for p, tory in grupy:
+            kaw = [tory[i:i + K] for i in range(0, len(tory), K)]
+            for k in kaw:
+                if sum(len(x[1]) for x in w) + len(k) > K:
+                    wiersze.append(w)
+                    w = []
+                w.append((p, k))
+        if w:
+            wiersze.append(w)
+        return wiersze
+
+    najl = None
+    k_min = max([2 if len(glowne) == 2 else 1] + [min(MAKS, len(t)) for _, t in grupy])
+    for K in range(k_min, MAKS + 1):
+        wiersze = pakuj(K)
+        Re = len(wiersze)
+        # odjazdy i przyjazdy: przy parzystej liczbie kolumn obok siebie, przy nieparzystej – jedna nad
+        # drugą na całą szerokość (równe tablice)
+        Rm = 0 if not glowne else (2 if len(glowne) == 2 and K % 2 else (1 if Re <= 2 else 2))
+        R = Rm + Re
+        if R > MAKS:
+            continue
+        # okno ~16:9; tablice szersze niż wyższe – szukamy pól o proporcjach ~2,2:1, mało pustych pól
+        import math
+        proporcja = (1.78 * R) / K
+        puste = (R * K - Rm * K - sum(len(t) for w in wiersze for _, t in w)) / (R * K)
+        koszt = abs(math.log(proporcja / 2.2)) + 0.8 * puste
+        if len(glowne) == 2 and K % 2:
+            koszt += 0.15                             # wolimy odjazdy i przyjazdy obok siebie
+        if najl is None or koszt < najl[0]:
+            najl = (koszt, K, wiersze, Rm)
+    if najl is None:                                  # za dużo peronów – przycinamy do 10 wierszy
+        K = MAKS
+        wiersze = pakuj(K)
+        Rm = 1 if glowne else 0
+        pominiete = sorted({p for w in wiersze[MAKS - Rm:] for p, _ in w}, key=_nat)
+        wiersze = wiersze[:MAKS - Rm]
+        uwagi.append("nie zmieściły się perony: " + ", ".join(pominiete))
+    else:
+        _, K, wiersze, Rm = najl
+    if not grupy:                                     # same odjazdy/przyjazdy – obok siebie
+        K, Rm = len(glowne), 1
+    pola = []
+    if glowne and len(glowne) == 2 and K % 2 and Rm >= 2:    # jedna nad drugą
+        h = Rm // 2
+        for i, typ in enumerate(glowne):
+            pola.append({"r": i * h, "c": 0, "rs": h if i == 0 else Rm - h, "cs": K, "typ": typ,
+                         "styl": st_glowne, "ust": {}})
+    elif glowne:
+        szer = [K] if len(glowne) == 1 else [(K + 1) // 2, K // 2]
+        c = 0
+        for typ, cs in zip(glowne, szer):
+            pola.append({"r": 0, "c": c, "rs": Rm, "cs": cs, "typ": typ, "styl": st_glowne, "ust": {}})
+            c += cs
+    kl_zeg = T.ZEGAR_STYLU.get(st_kraw, (None,))[0]
+    for i, w in enumerate(wiersze):
+        zajete = sum(len(t) for _, t in w)
+        c = (K - zajete) // 2                         # wiersz wyśrodkowany
+        for p, tory in w:
+            n = len(tory)
+            for j, tor in enumerate(tory):
+                pole = {"r": Rm + i, "c": c, "rs": 1, "cs": 1, "typ": "peron", "styl": st_kraw, "ust": {},
+                        "peron": p, "tor": tor, "peron_tryb": "najblizszy"}
+                if kl_zeg and n > 1:                  # symetrycznie: lewa połowa – lewy, prawa – prawy
+                    if n % 2 and j == n // 2:
+                        pole[kl_zeg] = "brak"
+                    else:
+                        pole[kl_zeg] = "lewy" if j < n / 2 else "prawy"
+                pola.append(pole)
+                c += 1
+    return {"wiersze": Rm + len(wiersze), "kolumny": K, "pola": pola}, uwagi
+
+
+class DialogGenerowania(tk.Toplevel):
+    """Wybór, co i w jakim stylu wygenerować. wynik(zawartosc, zestaw, lcd_w) albo odrzuc()."""
+
+    def __init__(self, okno, stacja, wynik, odrzuc=None, pyt_auto=False):
+        super().__init__(okno)
+        self.title("Auto generowanie układu")
+        self.transient(okno)
+        self.resizable(False, False)
+        self.okno, self._wynik, self._odrzuc = okno, wynik, odrzuc
+        ost = okno.plik.get("generator", {})
+        r = ttk.Frame(self, padding=12)
+        r.pack(fill="both")
+        nagl = (f"Stacja „{stacja}” nie ma jeszcze układu tablic. Wygenerować?" if pyt_auto
+                else f"Układ tablic dla stacji „{stacja}”")
+        ttk.Label(r, text=nagl, font=("TkDefaultFont", 10, "bold"), wraplength=420).grid(
+            row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        self.v_zaw = tk.StringVar(value=ost.get("zawartosc", "oba_perony"))
+        self.v_zes = tk.StringVar(value=ost.get("zestaw", "csdip"))
+        self.v_lcd = tk.StringVar(value=ost.get("lcd_w", "2w"))
+        fz = ttk.LabelFrame(r, text="Tablice", padding=6)
+        fz.grid(row=1, column=0, sticky="nsew", padx=(0, 6))
+        for k, n in ZAWARTOSC:
+            ttk.Radiobutton(fz, text=n, value=k, variable=self.v_zaw).pack(anchor="w")
+        fs = ttk.LabelFrame(r, text="Styl", padding=6)
+        fs.grid(row=1, column=1, sticky="nsew")
+        for k, n in ZESTAWY:
+            ttk.Radiobutton(fs, text=n, value=k, variable=self.v_zes, command=self._lcd).pack(anchor="w")
+        self.f_lcd = ttk.Frame(fs)
+        self.f_lcd.pack(anchor="w", padx=(22, 0))
+        ttk.Label(self.f_lcd, text="krawędziowe:").pack(side="left")
+        for k, n in (("1w", "LCD 1W"), ("2w", "LCD 2W")):
+            ttk.Radiobutton(self.f_lcd, text=n, value=k, variable=self.v_lcd).pack(side="left", padx=2)
+        self._lcd()
+        ttk.Label(r, text="Krawędziowe wg peronów rosnąco, tablice jednego peronu obok siebie; zegary "
+                          "na krawędziowych symetrycznie po lewej i prawej stronie.", wraplength=420,
+                  foreground="#555").grid(row=2, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        b = ttk.Frame(r)
+        b.grid(row=3, column=0, columnspan=2, sticky="e", pady=(10, 0))
+        ttk.Button(b, text="Generuj", command=self.ok).pack(side="left", padx=4)
+        ttk.Button(b, text="Nie generuj" if pyt_auto else "Anuluj", command=self.anuluj).pack(side="left")
+        self.protocol("WM_DELETE_WINDOW", self.anuluj)
+        self.grab_set()
+
+    def _lcd(self):
+        stan = "normal" if self.v_zes.get() == "modern" else "disabled"
+        for w in self.f_lcd.winfo_children():
+            w.configure(state=stan)
+
+    def ok(self):
+        w = (self.v_zaw.get(), self.v_zes.get(), self.v_lcd.get())
+        self.destroy()
+        self._wynik(*w)
+
+    def anuluj(self):
+        self.destroy()
+        if self._odrzuc:
+            self._odrzuc()
 
 
 def pusty_uklad():
@@ -222,6 +401,7 @@ class OknoSzachownicy(tk.Toplevel):
         self.b_zapisz = tk.Button(self.pasek, command=self.zapisz_dla_stacji)
         self.b_zapisz.pack(side="left", padx=4, pady=2)
         tk.Button(self.pasek, text="Usuń układ", command=self.usun_uklad).pack(side="left", pady=2)
+        tk.Button(self.pasek, text="Auto generowanie", command=self.auto_generuj).pack(side="left", padx=4, pady=2)
         self.v_auto = tk.IntVar(value=int(self.plik.get("auto", 1)))
         tk.Checkbutton(self.pasek, text="zmieniaj razem ze stacją", variable=self.v_auto, command=self.zapisz,
                        selectcolor="#444", activebackground="#333", activeforeground="white", **op) \
@@ -229,11 +409,11 @@ class OknoSzachownicy(tk.Toplevel):
         tk.Label(self.pasek, text="  │", bg="#222", fg="#666").pack(side="left")
         tk.Label(self.pasek, text=" wiersze:", **op).pack(side="left")
         self.v_w = tk.IntVar(value=self.uklad["wiersze"])
-        tk.Spinbox(self.pasek, from_=1, to=8, textvariable=self.v_w, width=3, command=self.zmiana_siatki) \
+        tk.Spinbox(self.pasek, from_=1, to=MAKS, textvariable=self.v_w, width=3, command=self.zmiana_siatki) \
             .pack(side="left")
         tk.Label(self.pasek, text=" kolumny:", **op).pack(side="left")
         self.v_k = tk.IntVar(value=self.uklad["kolumny"])
-        tk.Spinbox(self.pasek, from_=1, to=8, textvariable=self.v_k, width=3, command=self.zmiana_siatki) \
+        tk.Spinbox(self.pasek, from_=1, to=MAKS, textvariable=self.v_k, width=3, command=self.zmiana_siatki) \
             .pack(side="left")
         self.v_edycja = tk.IntVar(value=0 if self.uklad["pola"] else 1)
         tk.Checkbutton(self.pasek, text="edycja (kliknij pole, by wybrać tablicę)", variable=self.v_edycja,
@@ -252,6 +432,7 @@ class OknoSzachownicy(tk.Toplevel):
         self.puste = []
         self._po = self._petla = None
         self._t_stacji = 0
+        self._pytano = None
         self.odswiez_pasek()
         self.after(80, self.przebuduj)
 
@@ -304,9 +485,60 @@ class OknoSzachownicy(tk.Toplevel):
         del self.plik["uklady"][self.nazwa]
         self.wczytaj(DOMYSLNY)
 
+    # --- automatyczne generowanie
+    def _perony_stacji(self):
+        """{peron: {tory}} z całego wczytanego rozkładu stacji albo None, gdy stacja nie jest wczytana."""
+        import tablice
+        t = getattr(self.app, "tablica_aktywna", None)
+        if t is None or not t.postoje:
+            return None
+        return tablice.wszystkie_perony(t)
+
+    def auto_generuj(self, pyt_auto=False):
+        from tkinter import messagebox
+        st = self.stacja()
+        perony = self._perony_stacji()
+        if not st or perony is None:
+            if not pyt_auto:
+                messagebox.showinfo("Szachownica", "Najpierw wczytaj stację w oknie „Na żywo” – układ "
+                                    "powstaje z peronów i torów jej rozkładu.", parent=self)
+            return
+        if not pyt_auto and (self.plik["uklady"].get(st, {}).get("pola") or
+                             (self.nazwa == st and self.uklad.get("pola"))):
+            if not messagebox.askyesno("Szachownica", f"Wygenerować nowy układ dla stacji „{st}”?\n\n"
+                                       "Obecny układ tej stacji zostanie skasowany.", icon="warning", parent=self):
+                return
+
+        def generuj(zaw, zes, lcd_w):
+            self.plik["generator"] = {"zawartosc": zaw, "zestaw": zes, "lcd_w": lcd_w}
+            uklad, uwagi = generuj_uklad(perony, zaw, zes, lcd_w)
+            self.plik["uklady"][st] = uklad
+            self.plik.setdefault("bez_auto", [])
+            if st in self.plik["bez_auto"]:
+                self.plik["bez_auto"].remove(st)
+            self.v_edycja.set(0)
+            self.wczytaj(st)
+            if uwagi:
+                messagebox.showinfo("Szachownica", "\n".join(uwagi), parent=self)
+
+        def odrzuc():                       # nie pytać więcej o tę stację
+            if pyt_auto:
+                self.plik.setdefault("bez_auto", []).append(st)
+                self.zapisz()
+        DialogGenerowania(self, st, generuj, odrzuc, pyt_auto)
+
+    def _pytaj_o_generowanie(self):
+        """Nowa stacja bez układu (i bez wcześniejszej odmowy) – propozycja wygenerowania."""
+        st = self.stacja()
+        if (st and self.v_auto.get() and st not in self.plik["uklady"] and st not in self.plik.get("bez_auto", [])
+                and st != self._pytano and self._perony_stacji() is not None and not self._fs):
+            self._pytano = st
+            self.auto_generuj(pyt_auto=True)
+
     def sprawdz_stacje(self):
         """Stacja zmieniona w „Na żywo” – wczytaj jej układ (jeśli jest zapisany)."""
         st = self.stacja()
+        self._pytaj_o_generowanie()
         if st != self._ost_stacja:
             self._ost_stacja = st
             # stacja bez własnego układu – domyślny (edycje nie nadpisują układu poprzedniej stacji)
@@ -326,8 +558,8 @@ class OknoSzachownicy(tk.Toplevel):
 
     def zmiana_siatki(self):
         try:
-            self.uklad["wiersze"] = max(1, min(8, int(self.v_w.get())))
-            self.uklad["kolumny"] = max(1, min(8, int(self.v_k.get())))
+            self.uklad["wiersze"] = max(1, min(MAKS, int(self.v_w.get())))
+            self.uklad["kolumny"] = max(1, min(MAKS, int(self.v_k.get())))
         except (tk.TclError, ValueError):
             return
         W, K = self.uklad["wiersze"], self.uklad["kolumny"]
