@@ -465,7 +465,8 @@ DOMYSLNA_KONFIG = {
     # automat (Ipi-9 §3 ust. 10, 15–17)
     "auto_wjazd_min": 3,
     "auto_poczatkowa_min": 10,
-    "peron_wczesniej_min": 5,      # tablice krawędziowe: najbliższy pociąg z toru – do tylu minut przed wjazdem, gdy tor wolny
+    "peron_wczesniej_min": 5,      # tablice krawędziowe: pociąg przyjeżdżający – do tylu minut przed wjazdem, gdy tor wolny
+    "peron_wczesniej_pocz_min": 30,  # … pociąg zaczynający bieg (podstawienie) – do tylu minut przed odjazdem
     "auto_odjazd_min": 1,
     "auto_odjazd_posrednia": True,
     "auto_postoj_min": 5,

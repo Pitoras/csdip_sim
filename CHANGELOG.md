@@ -6,9 +6,9 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ## Niewydane
 
 ### Nowe
-- Tablice krawędziowe: najbliższy pociąg z toru pojawia się wcześniej – do 5 min przed wjazdem (na stacji
-  początkowej przed podstawieniem składu), ustawienie „peron_wczesniej_min” – jeśli tor jest wolny. Nigdy
-  przed odjazdem poprzedniego pociągu z tego toru.
+- Tablice krawędziowe: najbliższy pociąg z wolnego toru pojawia się wcześniej – przyjeżdżający do 5 min
+  przed przyjazdem, zaczynający bieg (skład czekający na podstawienie) do 30 min przed odjazdem (oba
+  w ustawieniach). Nigdy przed odjazdem poprzedniego pociągu z tego toru.
 - Szachownica: siatka do 10 × 10 i „Auto generowanie” układu dla stacji. Do wyboru zawartość (odjazdy,
   przyjazdy i wszystkie perony / odjazdy i perony / tylko odjazdy i przyjazdy / tylko perony) i styl
   (CSDIP: LED + TFT, Modernizacja: LCD + krawędziowe LCD 1W lub 2W, Klapki, FlipDot + Led-Matrix).
