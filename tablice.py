@@ -204,6 +204,8 @@ def wszystkie_perony(tablica):
 
 def peronowe(tablica, cfg, teraz=None):
     """Pociągi, które właśnie wjeżdżają albo stoją przy peronach, i lista peronów z torami.
+    Oczekuje: najbliższy pociąg z wolnego toru – do peron_wczesniej_min przed przyjazdem/odjazdem
+    (np. skład czekający na podstawienie), nie wcześniej niż odjedzie poprzedni z tego toru.
     Wjeżdża: od chwili zapowiedzi wjazdu (auto_wjazd_min przed rzeczywistym przyjazdem) do przyjazdu;
     stoi: od przyjazdu do rzeczywistego odjazdu. Stacja początkowa – od podstawienia
     (auto_poczatkowa_min przed odjazdem); kończący bieg – jeszcze 3 min po przyjeździe.
@@ -217,8 +219,20 @@ def peronowe(tablica, cfg, teraz=None):
     pocz = timedelta(minutes=int(cfg.get("auto_poczatkowa_min", 10) or 10))
     wzorce = [w.strip() for w in str(cfg.get("wazne_stacje", "")).split(",")]
     krok = int(cfg.get("krok_opoznienia", 5) or 5)
+    wczesniej = timedelta(minutes=int(cfg.get("peron_wczesniej_min", 30) or 0))
     out, nastepne = [], {}
     perony = wszystkie_perony(tablica)
+
+    def okno(q, koncowa):
+        """(od, do, przyjazd, chwila odniesienia) okna pociągu przy peronie albo None."""
+        rp_, ro_ = q.rzecz_przyj(), q.rzecz_odj()
+        if q.rola == "poczatkowa":
+            return (ro_ - pocz, ro_, ro_, ro_) if ro_ else None
+        if koncowa:
+            return (rp_ - wj, rp_ + timedelta(minutes=3), rp_, rp_) if rp_ else None
+        return (rp_ - wj, ro_, rp_, rp_) if rp_ and ro_ else None
+
+    kandydaci = []
     for p in tablica.okno(teraz - timedelta(hours=6), teraz + timedelta(hours=6)):
         if p.techniczny or p.przejazd:
             continue
@@ -227,7 +241,7 @@ def peronowe(tablica, cfg, teraz=None):
         tor = str((p.tor_p if koncowa else p.tor_o) or p.tor_p or p.tor_o or "")
         if p.odwolany:
             continue
-        rp, ro = p.rzecz_przyj(), p.rzecz_odj()
+        ro = p.rzecz_odj()
         # kilka najbliższych odjazdów z toru (wyświetlacze krawędziowe kat. B i B-, Ipi-6 § 10 ust. 10)
         if not koncowa and ro and teraz - timedelta(minutes=1) <= ro <= teraz + timedelta(hours=3):
             opn = S.zaokraglij_opoznienie(int(p.op_odj() or 0), krok)
@@ -235,32 +249,51 @@ def peronowe(tablica, cfg, teraz=None):
                 "godz": p.odj.strftime("%H:%M") if p.odj else "", "opozn": opn, "kat": p.kategoria,
                 "numer": p.numer, "nazwa": p.nazwa, "przew": p.przewoznik, "cel": p.skr_do or p.do,
                 "przez": _przez(p), "tor": tor, "peron": per}))
-        def okno(q):
-            """(od, do, przyjazd) okna pociągu przy peronie albo None."""
-            rp_, ro_ = q.rzecz_przyj(), q.rzecz_odj()
-            if q.rola == "poczatkowa":
-                return (ro_ - pocz, ro_, ro_) if ro_ else None
-            if koncowa:
-                return (rp_ - wj, rp_ + timedelta(minutes=3), rp_) if rp_ else None
-            return (rp_ - wj, ro_, rp_) if rp_ and ro_ else None
-        ok = okno(p)
+        ok = okno(p, koncowa)
         if not ok:
             continue
-        od, do_, _ = ok
         pp = p.poprzedni()
-        okp = okno(pp) if pp else None
+        kandydaci.append((p, per, tor, koncowa, ok, okno(pp, koncowa) if pp else None))
+
+    # wcześniejsze wystawienie: najbliższy pociąg z toru pojawia się już wtedy, gdy tor jest wolny (poprzedni
+    # odjechał), nie wcześniej niż „peron_wczesniej_min” przed przyjazdem/odjazdem – np. skład czekający
+    # na podstawienie na stacji początkowej. Nie dotyczy pociągów, które kolidują z poprzednim na torze.
+    poczatek = {}
+    if wczesniej:
+        tory_kand = {}
+        for k in kandydaci:
+            tory_kand.setdefault((k[1], k[2]), []).append(k)
+        for lst in tory_kand.values():
+            lst.sort(key=lambda k: k[4][0])
+            koniec_poprz = None
+            for p, _, _, _, ok, okp in lst:
+                for nazwa, o in (("t", ok), ("p", okp)):
+                    if o:
+                        start = o[3] - wczesniej
+                        if koniec_poprz is not None:
+                            start = max(start, koniec_poprz)
+                        poczatek[(p.klucz, nazwa)] = min(o[0], start)
+                koniec_poprz = ok[1] if koniec_poprz is None else max(koniec_poprz, ok[1])
+
+    for p, per, tor, koncowa, ok, okp in kandydaci:
+        od, do_, rp, _ = ok
+        od = poczatek.get((p.klucz, "t"), od)
+        od_p = poczatek.get((p.klucz, "p"), okp[0]) if okp else None
         etap = "stoi"
         kl = ("peron",) + tuple(p.klucz)
         opis = f"peron {p.opis_dz()}"
         if teraz >= do_:                         # odjechał / minął czas po przyjeździe końcowym – od razu
             tablica.wymus(kl, False, opis)
             continue
-        if not tablica.stabilny(kl, od <= teraz, (okp[0] <= teraz) if okp else None, opis,
+        if not tablica.stabilny(kl, od <= teraz, (od_p <= teraz) if okp else None, opis,
                                 bez_api=p.odp_api < 2):
             continue
         if p.rola != "poczatkowa":
             etap = "stoi" if tablica.stabilny(kl + ("stoi",), teraz >= rp, (teraz >= okp[2]) if okp else None,
-                                              "etap stoi " + opis, bez_api=p.odp_api < 2) else "wjeżdża"
+                                              "etap stoi " + opis, bez_api=p.odp_api < 2) else \
+                ("wjeżdża" if teraz >= ok[0] else "oczekuje")
+        elif teraz < ok[0]:
+            etap = "oczekuje"                    # przed podstawieniem
         plan = p.przyj if koncowa else p.odj
         op = S.zaokraglij_opoznienie(int((p.op_p if koncowa else p.op_odj()) or 0), krok)
         przez = _przez(p, wstecz=True) if koncowa else _przez(p)
