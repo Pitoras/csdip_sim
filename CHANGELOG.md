@@ -3,24 +3,23 @@
 Numeracja: MAJOR.MINOR.PATCH – MINOR to nowe funkcje, PATCH to same poprawki.
 Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy program) i `_kod.zip` (kod źródłowy).
 
-## Niewydane
+## 1.2.0 – 2026-12-10
 
-### Nowe
+### Hotfix (10.12.2026, wieczór)
+#### Nowe
 - Ustawienia → „Własny folder nagrań”: wybór podfolderu `dane/nagrania` (np. rozpakowanej paczki
   zapowiedzi), z którego zapowiedzi są składane w pierwszej kolejności. Brakujące frazy – z folderu
   wybranego silnika, a gdy i tam ich nie ma – synteza (zapis do folderu silnika).
 
-### Zmiany
+#### Zmiany
 - Domyślna konfiguracja (pierwsze uruchomienie, bez `konfiguracja.json`): synteza z modułów ze scalaniem
   i szukaniem gotowych nagrań we wszystkich folderach `dane/nagrania`. Istniejące ustawienia bez zmian.
 
-### Poprawki
+#### Poprawki
 - Biblioteka nagrań pokazuje faktyczny stan dysku: wszystkie pliki .wav z `dane/nagrania`, pogrupowane
   wg folderów (własne, własny folder nagrań, folder bieżącego silnika, inne paczki), z datą pliku.
   Odświeża się po powrocie do okna i przyciskiem „Odśwież”; wpisy po usuniętych plikach znikają.
   „Odtwórz” gra dokładnie zaznaczone pliki, „Usuń zaznaczone pliki…” usuwa je z dysku.
-
-## 1.2.0 – 2026-12-10
 
 ### Nowe
 - Krawędziowa LCD 2W: zegar analogowy w miejscu jednego panelu górnego rzędu (po prawej, po lewej albo bez – domyślnie bez); w auto generowaniu szachownicy zegary symetrycznie jak przy innych krawędziowych.

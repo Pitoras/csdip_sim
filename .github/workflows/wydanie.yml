@@ -2,11 +2,21 @@
 #   CSDIP_Sim_vX.Y.Z_exe.zip – gotowy program,
 #   CSDIP_Sim_vX.Y.Z_kod.zip – kod źródłowy tej wersji (bez folderu .github).
 # Opis wydania: sekcja „## X.Y.Z” z CHANGELOG.md.
+# Hotfix bez nowego numeru: Actions → Wydanie → Run workflow (gałąź main, tag np. v1.2.0) – buduje z main
+# i podmienia paczki exe/kod w istniejącym wydaniu; opis wydania i inne załączniki zostają bez zmian.
 name: Wydanie
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Istniejące wydanie do podmiany paczek (np. v1.2.0)"
+        required: true
+
+env:
+  V: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: write
@@ -25,7 +35,7 @@ jobs:
         shell: python
         run: |
           import re, os, sys
-          tag = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          tag = os.environ["V"].lstrip("v")
           w = re.search(r'WERSJA\s*=\s*"([^"]+)"', open("wersja.py", encoding="utf-8").read()).group(1)
           if w != tag:
               sys.exit(f"Tag v{tag} nie zgadza się z wersja.py ({w})")
@@ -41,7 +51,7 @@ jobs:
       - name: Paczka z exe
         shell: pwsh
         run: |
-          $v = "$env:GITHUB_REF_NAME"
+          $v = "$env:V"
           $d = "pakiet/CSDIP Sim $v"
           New-Item -ItemType Directory -Force "$d/dane/logotypy", "$d/dane/dzwieki" | Out-Null
           Copy-Item "dist/CSDIP Sim.exe" "$d/"
@@ -54,14 +64,14 @@ jobs:
       - name: Paczka z kodem
         shell: pwsh
         run: |
-          $v = "$env:GITHUB_REF_NAME"
+          $v = "$env:V"
           git archive --format=zip --prefix="CSDIP Sim $v - kod/" -o "CSDIP_Sim_${v}_kod.zip" HEAD -- . ":(exclude).github"
 
       - name: Opis wydania z CHANGELOG.md
         shell: python
         run: |
           import os, re
-          w = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          w = os.environ["V"].lstrip("v")
           t = open("CHANGELOG.md", encoding="utf-8").read()
           m = re.search(r"^## " + re.escape(w) + r"\b.*?\n(.*?)(?=^## |\Z)", t, re.S | re.M)
           opis = (m.group(1).strip() if m else "Zobacz CHANGELOG.md.") + (
@@ -74,9 +84,18 @@ jobs:
           open("opis.md", "w", encoding="utf-8").write(opis)
 
       - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push'
         with:
-          name: CSDIP Sim ${{ github.ref_name }}
+          name: CSDIP Sim ${{ env.V }}
           body_path: opis.md
           files: |
-            CSDIP_Sim_${{ github.ref_name }}_exe.zip
-            CSDIP_Sim_${{ github.ref_name }}_kod.zip
+            CSDIP_Sim_${{ env.V }}_exe.zip
+            CSDIP_Sim_${{ env.V }}_kod.zip
+
+      - name: Hotfix – podmiana paczek w istniejącym wydaniu
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$env:V" "CSDIP_Sim_$($env:V)_exe.zip" "CSDIP_Sim_$($env:V)_kod.zip" --clobber
