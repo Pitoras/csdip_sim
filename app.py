@@ -882,14 +882,24 @@ class Biblioteka(tk.Toplevel):
         e.bind("<KeyRelease>", lambda ev: self.odswiez())
         ttk.Button(gora, text="Folder danych", command=lambda: otworz(E.DANE)).pack(side="right")
         ttk.Button(gora, text="Folder nagrań", command=lambda: otworz(T.NAGRANIA)).pack(side="right", padx=4)
+        ttk.Button(gora, text="⟳ Odśwież", command=self.odswiez).pack(side="right", padx=4)
+        self.l_info = ttk.Label(gora, foreground="#555")
+        self.l_info.pack(side="left", padx=10)
 
+        # stan faktyczny folderu dane/nagrania: folder główny (własne nagrania) i każdy podfolder (głos / paczka)
         kol = ("silnik", "glos", "czas", "wlasne")
         self.tv = ttk.Treeview(self, columns=kol, show="tree headings", selectmode="extended")
-        self.tv.heading("#0", text="Tekst")
+        self.tv.heading("#0", text="Folder / tekst")
         self.tv.column("#0", width=480)
-        for k, n, s in zip(kol, ("Silnik", "Głos", "Wygenerowano", "Własne nagranie"), (70, 190, 120, 100)):
+        for k, n, s in zip(kol, ("Silnik", "Głos", "Plik z dnia", "Uwagi"), (70, 190, 120, 140)):
             self.tv.heading(k, text=n)
             self.tv.column(k, width=s)
+        self._otwarte = set()
+        self._t_odsw = 0.0
+        self.tv.bind("<<TreeviewOpen>>", lambda e: self._otwarte.add(self.tv.focus()))
+        self.tv.bind("<<TreeviewClose>>", lambda e: self._otwarte.discard(self.tv.focus()))
+        # po powrocie do okna (np. po zmianach w Eksploratorze) – odświeżenie
+        self.bind("<FocusIn>", lambda e: self._odswiez_przy_powrocie() if e.widget is self else None)
         self.tv.pack(fill="both", expand=True, padx=6)
         self.tv.bind("<Double-Button-1>", lambda e: self.odtworz())
 
@@ -898,7 +908,7 @@ class Biblioteka(tk.Toplevel):
         ttk.Button(d, text="▶ Odtwórz", command=self.odtworz).pack(side="left")
         ttk.Button(d, text="Generuj ponownie", command=self.regeneruj).pack(side="left", padx=4)
         ttk.Button(d, text="Podmień własnym nagraniem (WAV)…", command=self.podmien).pack(side="left", padx=4)
-        ttk.Button(d, text="Usuń własne nagranie", command=self.usun_wlasne).pack(side="left", padx=4)
+        ttk.Button(d, text="Usuń zaznaczone pliki…", command=self.usun_wlasne).pack(side="left", padx=4)
         ttk.Button(d, text="Eksportuj WAV…", command=self.eksport).pack(side="left", padx=4)
         ttk.Button(d, text="Generuj frazy…", command=self.app.generuj_frazy).pack(side="right")
 
@@ -911,33 +921,80 @@ class Biblioteka(tk.Toplevel):
                   foreground="#555").pack(side="left", padx=10)
         self.odswiez()
 
+    def _odswiez_przy_powrocie(self):
+        if time.monotonic() - self._t_odsw > 2:
+            self.odswiez()
+
     def odswiez(self):
+        """Lista z dysku (nie z zapisanego indeksu): każdy plik .wav w dane/nagrania, pogrupowany wg folderów.
+        Wpisy indeksu po plikach, których już nie ma, są usuwane."""
+        self._t_odsw = time.monotonic()
+        L = self.lektor
+        L._mapa_nagran(odswiez=True)
+        indeks = L.indeks()
+        znikly = [k for k in indeks if not os.path.exists(os.path.join(T.NAGRANIA, k))]
+        if znikly:
+            for k in znikly:
+                del indeks[k]
+            try:
+                L._zapisz_indeks()
+            except OSError:
+                pass
+        zazn = set(self.tv.selection())
         self.tv.delete(*self.tv.get_children())
         f = self.szuk.get().lower()
-        widziane = set()
-        for h, d in sorted(self.lektor.indeks().items(), key=lambda kv: kv[1].get("tekst", "").lower()):
-            t = d.get("tekst", "")
-            if f and f not in t.lower():
-                continue
-            widziane.add(t)
-            self.tv.insert("", "end", iid=h, text=t, values=(d.get("silnik"), d.get("glos"), d.get("czas"),
-                                                             "TAK" if self.lektor.nagranie(t) else ""))
-        try:
-            for fn in sorted(os.listdir(T.NAGRANIA)):
-                t = fn[:-4]
-                if fn.lower().endswith(".wav") and t not in widziane and (not f or f in t.lower()):
-                    self.tv.insert("", "end", iid="nagr|" + t, text=t, values=("nagranie", "", "", "TAK"))
-        except OSError:
-            pass
+        wlasny = str(self.app.z.cfg.get("folder_nagran") or "")
+        silnika = T.nazwa_pliku(L.silnik().etykieta())
+        grupy, n_plik = {}, 0
+        for kat, podk, pliki in os.walk(T.NAGRANIA):
+            podk[:] = sorted(p for p in podk if not p.startswith("."))
+            rel = os.path.relpath(kat, T.NAGRANIA)
+            grupa = "" if rel == "." else rel.split(os.sep)[0]
+            for p in pliki:
+                if not p.lower().endswith(".wav"):
+                    continue
+                n_plik += 1
+                pelna = os.path.join(kat, p)
+                wpis = indeks.get(os.path.relpath(pelna, T.NAGRANIA)) or {}
+                tekst = wpis.get("tekst") or p[:-4]
+                if f and f not in tekst.lower():
+                    continue
+                grupy.setdefault(grupa, []).append((tekst, pelna, wpis))
+        for grupa in sorted(grupy, key=lambda g: (g != "", g.lower())):
+            pl = sorted(grupy[grupa], key=lambda x: x[0].lower())
+            uw = ("własne – pierwszeństwo" if grupa == "" else
+                  "własny folder nagrań" if grupa == wlasny else
+                  "folder bieżącego silnika" if grupa == silnika else "")
+            gid = "dir|" + grupa
+            self.tv.insert("", "end", iid=gid, open=bool(f) or gid in self._otwarte,
+                           text=f"{grupa or 'Własne nagrania (folder główny)'}  ({len(pl)})",
+                           values=("", "", "", uw))
+            for tekst, pelna, wpis in pl:
+                try:
+                    czas = time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(pelna)))
+                except OSError:
+                    czas = ""
+                self.tv.insert(gid, "end", iid=pelna, text=tekst,
+                               values=(wpis.get("silnik", ""), wpis.get("glos", ""), czas,
+                                       "TAK" if grupa == "" else ""))
+        for i in zazn:
+            if self.tv.exists(i):
+                self.tv.selection_add(i)
+        self.l_info.configure(text=f"{n_plik} plików w {len([g for g in grupy if g])} folderach"
+                              + (f" · własny folder: {wlasny}" if wlasny else ""))
 
     def wybrane(self):
-        return [self.tv.item(i, "text") for i in self.tv.selection()]
+        return [self.tv.item(i, "text") for i in self.tv.selection() if not i.startswith("dir|")]
+
+    def _pliki(self):
+        return [i for i in self.tv.selection() if not i.startswith("dir|") and os.path.exists(i)]
 
     def odtworz(self):
-        tk_ = self.wybrane()
-        if tk_:
-            self.app.glosnik.dodaj("fragment", lambda: (" | ".join(tk_), A.sklej(
-                [x for a in self.lektor.kawalki(tk_) for x in (a, A.cisza(300))])))
+        pliki = self._pliki()
+        if pliki:                                # odtwarzamy dokładnie zaznaczone pliki
+            opis = " | ".join(self.tv.item(i, "text") for i in pliki)
+            self.app.glosnik.dodaj("fragment", lambda: (opis, A.sklej(
+                [x for p in pliki for x in (A.przytnij(A.wczytaj_wav(p)), A.cisza(300))])))
 
     def regeneruj(self):
         tk_ = self.wybrane()
@@ -968,10 +1025,16 @@ class Biblioteka(tk.Toplevel):
             self.app.odswiez_fragmenty()
 
     def usun_wlasne(self):
-        for t in self.wybrane():
-            n = self.lektor.nagranie(t)
-            if n:
-                os.remove(n)
+        pliki = self._pliki()
+        if not pliki or not messagebox.askyesno(TYTUL, f"Usunąć {len(pliki)} zaznaczonych plików z dysku?",
+                                                parent=self):
+            return
+        for p in pliki:
+            try:
+                os.remove(p)
+            except OSError as e:
+                messagebox.showerror(TYTUL, str(e), parent=self)
+                break
         self.odswiez()
         self.app.odswiez_fragmenty()
 
@@ -1043,6 +1106,8 @@ class Ustawienia(tk.Toplevel):
             ("tryb", "Tryb syntezy", ("zdania", "moduly"), 0),
             ("dziennik", "Zapisuj dziennik diagnostyczny (dane/dziennik: opóźnienia z API, tablice, zapowiedzi)",
              "bool", 0),
+            ("folder_nagran", "Własny folder nagrań (zapowiedzi najpierw z niego; brakujące – z folderu "
+             "silnika albo synteza)", "folder_nagran", 0),
             ("nagrania_wszedzie", "Przed syntezą szukaj gotowych nagrań w całym folderze „nagrania” "
              "(podfoldery, inne głosy)", "bool", 0),
             ("moduly_scalaj", "Moduły: łącz krótki stały tekst ze zmienną (np. „na tor drugi”) – mniej plików",
@@ -1151,6 +1216,14 @@ class Ustawienia(tk.Toplevel):
                     self.cb_glos = ttk.Combobox(lf, textvariable=v, width=szer)
                     self.cb_glos.grid(row=i, column=1, sticky="w")
                     ttk.Button(lf, text="Wykryj głosy", command=self.wykryj).grid(row=i, column=2, padx=4)
+                elif typ == "folder_nagran":
+                    v = tk.StringVar(value=val or "(brak – folder silnika)")
+                    cb = ttk.Combobox(lf, textvariable=v, state="readonly", width=38,
+                                      postcommand=lambda: None)
+                    cb.configure(postcommand=lambda c=cb: c.configure(
+                        values=["(brak – folder silnika)"] + self.app.lektor.foldery_nagran()))
+                    cb.grid(row=i, column=1, sticky="w")
+                    ttk.Button(lf, text="Otwórz", command=lambda: otworz(T.NAGRANIA)).grid(row=i, column=2, padx=4)
                 elif isinstance(typ, tuple):
                     v = tk.StringVar(value=val)
                     ttk.Combobox(lf, textvariable=v, values=typ, width=24,
@@ -1204,6 +1277,8 @@ class Ustawienia(tk.Toplevel):
                     val = E.DOMYSLNA_KONFIG.get(k, 0.0)
             elif typ == "tts":
                 val = odw.get(val, val)
+            elif typ == "folder_nagran":
+                val = "" if str(val).startswith("(brak") else str(val).strip()
             elif typ != "bool":
                 val = str(val).strip()
             self.z.cfg[k] = val

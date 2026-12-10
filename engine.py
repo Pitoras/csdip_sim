@@ -441,6 +441,7 @@ DOMYSLNA_KONFIG = {
     "eleven_seed": "513",
     "tryb": "zdania",              # zdania | moduly
     "dziennik": True,              # dane/dziennik/RRRR-MM-DD.txt – diagnostyka API, tablic i zapowiedzi
+    "folder_nagran": "",           # własny folder nagrań (podfolder dane/nagrania) – sprawdzany przed silnikiem
     "nagrania_wszedzie": True,     # szukaj nagrania frazy w całym dane/nagrania, nie tylko w folderze głosu
     "moduly_scalaj": True,         # moduły: stały tekst + drobne zmienne w jedną frazę (mniej plików i wywołań)
     "pauza_modul_ms": 60,

@@ -473,7 +473,7 @@ class Lektor:
         return unicodedata.normalize("NFC", nazwa).strip().lower()
 
     def _mapa_nagran(self, odswiez=False):
-        """Mapa nazwa → ścieżki. Odbudowywana przy pierwszym użyciu i przy chybieniu (najwyżej co sekundę),
+        """Mapa nazwa → ścieżki (dane/nagrania, wszystkie podfoldery). Odbudowywana przy pierwszym użyciu i przy chybieniu (najwyżej co sekundę),
         więc pliki dorzucone do folderu w trakcie pracy też są widoczne."""
         if self._mapa is None or (odswiez and time.monotonic() - self._mapa_czas > 1):
             mapa = {}
@@ -507,6 +507,34 @@ class Lektor:
                 kand.sort(key=lambda p: (glos not in self._klucz_nazwy(os.path.basename(os.path.dirname(p))),
                                          len(p)))
                 return kand[0]
+        return None
+
+    def foldery_nagran(self):
+        """Podfoldery dane/nagrania (pierwszy poziom) – do wyboru jako „Własny folder nagrań”."""
+        try:
+            return sorted(n for n in os.listdir(NAGRANIA)
+                          if os.path.isdir(os.path.join(NAGRANIA, n)) and not n.startswith((".", "_")))
+        except OSError:
+            return []
+
+    def _z_folderu(self, tekst: str):
+        """Nagranie frazy z „Własnego folderu nagrań” (cały jego podkatalog) albo None."""
+        nazwa = str(self.cfg.get("folder_nagran") or "").strip()
+        if not nazwa:
+            return None
+        korzen = os.path.normcase(os.path.join(NAGRANIA, nazwa))
+        klucze = {self._klucz_nazwy(plik_tekstu(tekst)), self._klucz_nazwy(nazwa_pliku(tekst))}
+        for odswiez in (False, True):
+            mapa = self._mapa_nagran(odswiez)
+            for k in klucze:
+                for p in mapa.get(k, []):
+                    if os.path.normcase(p).startswith(korzen + os.sep) and os.path.exists(p):
+                        return p
+        for n in (plik_tekstu(tekst), nazwa_pliku(tekst)):       # plik dorzucony przed chwilą
+            p = os.path.join(NAGRANIA, nazwa, n + ".wav")
+            if os.path.exists(p):
+                self._dopisz_do_mapy(p)
+                return p
         return None
 
     def sciezka(self, s: Silnik, tekst: str):
@@ -547,7 +575,7 @@ class Lektor:
 
     def stan(self, tekst: str) -> str:
         """'nagranie' (własny WAV), 'cache' (już wygenerowany) albo 'brak' (trzeba syntezować)."""
-        if self.nagranie(tekst):
+        if self.nagranie(tekst) or self._z_folderu(tekst):
             return "nagranie"
         s = self.silnik()
         tt = E.wymow(tekst, self.z.wymowa)
@@ -581,6 +609,11 @@ class Lektor:
                 n = self.nagranie(t)
                 if n:
                     wynik[i] = A.przytnij(A.wczytaj_wav(n))
+                    continue
+                # własny folder nagrań: najpierw on, dopiero potem folder wybranego silnika i synteza
+                n = None if odswiez else self._z_folderu(t)
+                if n:
+                    wynik[i] = A.wczytaj_wav(n)
                     continue
                 tt = E.wymow(t, self.z.wymowa)
                 p = None if odswiez else self._wygenerowane(s, t, tt)

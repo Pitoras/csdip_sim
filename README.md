@@ -208,8 +208,9 @@ plików .wav do składania zapowiedzi:
 - `CSDIP_paczka_nagran.7z` – wygenerowana na podstawie TTS PKP PLK,
 - `IVONA_paczka_nagran.7z` – wygenerowana programem IVONA.
 
-Rozpakuj **jedną** z nich do `dane/nagrania` (obok programu / exe). Program sam znajdzie nagrania, a brakujące
-frazy dogeneruje wybranym głosem.
+Rozpakuj **jedną** z nich do `dane/nagrania` (obok programu / exe) i wybierz jej folder w Ustawieniach
+→ „Własny folder nagrań”: zapowiedzi będą składane najpierw z paczki, a brakujące frazy – z folderu
+wybranego silnika albo dogenerowane jego głosem.
 
 > **Uwaga:** w `dane/nagrania` powinien być tylko jeden folder z paczką zapowiedzi – program szuka gotowych
 > nagrań we wszystkich podfolderach, więc przy dwóch paczkach głosy mogą się mieszać. (Można to też wyłączyć

@@ -3,6 +3,19 @@
 Numeracja: MAJOR.MINOR.PATCH – MINOR to nowe funkcje, PATCH to same poprawki.
 Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy program) i `_kod.zip` (kod źródłowy).
 
+## Niewydane
+
+### Nowe
+- Ustawienia → „Własny folder nagrań”: wybór podfolderu `dane/nagrania` (np. rozpakowanej paczki
+  zapowiedzi), z którego zapowiedzi są składane w pierwszej kolejności. Brakujące frazy – z folderu
+  wybranego silnika, a gdy i tam ich nie ma – synteza (zapis do folderu silnika).
+
+### Poprawki
+- Biblioteka nagrań pokazuje faktyczny stan dysku: wszystkie pliki .wav z `dane/nagrania`, pogrupowane
+  wg folderów (własne, własny folder nagrań, folder bieżącego silnika, inne paczki), z datą pliku.
+  Odświeża się po powrocie do okna i przyciskiem „Odśwież”; wpisy po usuniętych plikach znikają.
+  „Odtwórz” gra dokładnie zaznaczone pliki, „Usuń zaznaczone pliki…” usuwa je z dysku.
+
 ## 1.2.0 – 2026-12-10
 
 ### Nowe
