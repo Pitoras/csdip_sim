@@ -3,7 +3,7 @@
 Numeracja: MAJOR.MINOR.PATCH – MINOR to nowe funkcje, PATCH to same poprawki.
 Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy program) i `_kod.zip` (kod źródłowy).
 
-## Niewydane
+## 1.2.0 – 2026-12-10
 
 ### Nowe
 - Krawędziowa LCD 2W: zegar analogowy w miejscu jednego panelu górnego rzędu (po prawej, po lewej albo bez – domyślnie bez); w auto generowaniu szachownicy zegary symetrycznie jak przy innych krawędziowych.

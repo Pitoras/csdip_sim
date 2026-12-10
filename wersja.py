@@ -2,4 +2,4 @@
 
 Przy wydaniu: podbij WERSJA, dopisz sekcję w CHANGELOG.md i wypchnij tag vWERSJA –
 GitHub Actions zbuduje exe i utworzy Release z opisem z CHANGELOG.md."""
-WERSJA = "1.1.0"
+WERSJA = "1.2.0"
