@@ -10,6 +10,10 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
   zapowiedzi), z którego zapowiedzi są składane w pierwszej kolejności. Brakujące frazy – z folderu
   wybranego silnika, a gdy i tam ich nie ma – synteza (zapis do folderu silnika).
 
+### Zmiany
+- Domyślna konfiguracja (pierwsze uruchomienie, bez `konfiguracja.json`): synteza z modułów ze scalaniem
+  i szukaniem gotowych nagrań we wszystkich folderach `dane/nagrania`. Istniejące ustawienia bez zmian.
+
 ### Poprawki
 - Biblioteka nagrań pokazuje faktyczny stan dysku: wszystkie pliki .wav z `dane/nagrania`, pogrupowane
   wg folderów (własne, własny folder nagrań, folder bieżącego silnika, inne paczki), z datą pliku.
