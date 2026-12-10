@@ -194,6 +194,14 @@ o tej samej nazwie głosu (np. `sapi32 – Ewa` przy `sapi – Ewa`), potem w ka
 dorzucone w trakcie pracy są widoczne od razu. Wyłączysz to w Ustawieniach („Szukaj gotowych nagrań…”).
 
 Symbol linii jako osobny moduł („S9”) i litera sektora („B”) są wymawiane poprawnie („es dziewięć”, „be”).
-Przy scalaniu modułów brakujący moduł scalony składa się z gotowych drobnych nagrań, więc nic nie leci
-do syntezatora. Przed startem program pyta o potwierdzenie
+Przy scalaniu modułów każda zmienna ma zawsze tę samą frazę („na torze drugim”, „przy peronie pierwszym”,
+„o godzinie szesnastej”, „około piętnastu minut”, „pociąg osobowy”), a generator tworzy dokładnie te
+moduły. Przed startem program pyta o potwierdzenie
 (ile fraz i znaków, jakim głosem), w trakcie pokazuje pasek postępu i czas do końca; można przerwać.
+
+## Gotowa paczka zapowiedzi stacyjnych
+
+Nie chcesz generować wszystkiego samodzielnie? Paczka gotowych plików zapowiedzi jest do pobrania
+w wydaniu **[v1.2.0 → Assets](https://github.com/Pitoras/csdip_sim/releases/tag/v1.2.0)**.
+Rozpakuj ją do `dane/nagrania` (obok programu / exe) – program sam znajdzie nagrania w każdym
+podfolderze, a brakujące frazy dogeneruje wybranym głosem.
