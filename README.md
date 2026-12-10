@@ -199,9 +199,18 @@ Przy scalaniu modułów każda zmienna ma zawsze tę samą frazę („na torze d
 moduły. Przed startem program pyta o potwierdzenie
 (ile fraz i znaków, jakim głosem), w trakcie pokazuje pasek postępu i czas do końca; można przerwać.
 
-## Gotowa paczka zapowiedzi stacyjnych
+## Gotowe paczki zapowiedzi stacyjnych
 
-Nie chcesz generować wszystkiego samodzielnie? Paczka gotowych plików zapowiedzi jest do pobrania
-w wydaniu **[v1.2.0 → Assets](https://github.com/Pitoras/csdip_sim/releases/tag/v1.2.0)**.
-Rozpakuj ją do `dane/nagrania` (obok programu / exe) – program sam znajdzie nagrania w każdym
-podfolderze, a brakujące frazy dogeneruje wybranym głosem.
+Nie chcesz generować wszystkiego samodzielnie? W wydaniu
+**[v1.2.0 → Assets](https://github.com/Pitoras/csdip_sim/releases/tag/v1.2.0)** są dwie paczki gotowych
+plików .wav do składania zapowiedzi:
+
+- `CSDIP_paczka_nagran.7z` – wygenerowana na podstawie TTS PKP PLK,
+- `IVONA_paczka_nagran.7z` – wygenerowana programem IVONA.
+
+Rozpakuj **jedną** z nich do `dane/nagrania` (obok programu / exe). Program sam znajdzie nagrania, a brakujące
+frazy dogeneruje wybranym głosem.
+
+> **Uwaga:** w `dane/nagrania` powinien być tylko jeden folder z paczką zapowiedzi – program szuka gotowych
+> nagrań we wszystkich podfolderach, więc przy dwóch paczkach głosy mogą się mieszać. (Można to też wyłączyć
+> w Ustawieniach: „Szukaj gotowych nagrań…”).
