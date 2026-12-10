@@ -54,6 +54,11 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - LCD 1W: zegar po lewej, po prawej albo bez (pasek okna i szachownica).
 
 ### Zmiany
+- Tablica LED odjazdów/przyjazdów: bez kolumny toru (peron przy prawej krawędzi), opóźnienie w czerwonej
+  „pigułce” z półkolami po bokach, numer i nazwa pociągu w dwóch linijkach.
+- Krawędziowe LED i TFT: stacje pośrednie najpierw zawijane na kilka linijek (ile zmieści się nad
+  przewoźnikiem), przewija się tylko ostatnia linijka, gdy reszta się nie mieści. Pociąg kończący bieg
+  w odwróconej kolorystyce (jasny ekran, granatowy napis) z dopiskiem „Stacja początkowa / Starting station”.
 - Krawędziowe LCD, LCD 1W, LED i TFT: gdy przy torze nie ma pociągu, podświetlenie ekranu jest wygaszone
   (czarno-szary ekran, obudowa, napisy peron/tor i zegar zostają).
 - Tło pod wszystkimi tablicami czarne (okna tablic, szachownica, strony w przeglądarce); obudowa tablicy

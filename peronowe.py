@@ -109,6 +109,8 @@ def zawin(txt, font, maks, linie=2):
 
 
 WYGASZONE = (22, 23, 25)       # ekran bez podświetlenia (brak treści) – czarno-szary
+# pociąg kończący bieg (LED, TFT): jasny ekran, ciemny napis
+KONCOWA_TLO, KONCOWA_TXT = (222, 226, 230), (18, 28, 72)
 
 
 class Bazowa:
@@ -192,15 +194,17 @@ class TablicaTFT(Bazowa):
             return
         sx, sy, W, H = self.ekran
         pp = self.pociagi()
-        self.tlo_ekranu = GRANAT if pp else WYGASZONE          # bez treści – podświetlenie wygaszone
+        koncowa = bool(pp) and self.tryb != "lista" and pp[0].get("koncowa")
+        self.tlo_ekranu = (KONCOWA_TLO if koncowa else GRANAT) if pp else WYGASZONE   # bez treści – wygaszony
         im = Image.new("RGB", (W, H), self.tlo_ekranu)
         d = ImageDraw.Draw(im)
         for it in getattr(self, "paski", []):
             self.cv.delete(it[0])
         self.paski = []
-        bialy = (255, 255, 255)
+        bialy = KONCOWA_TXT if koncowa else (255, 255, 255)
 
-        def pasek(txt, x, y, w, h, font, kolor=bialy):
+        def pasek(txt, x, y, w, h, font, kolor=None):
+            kolor = kolor or bialy
             """Tekst: gdy się mieści – na tle, gdy nie – przewijany osobnym obrazkiem."""
             if not txt:
                 return
@@ -252,7 +256,7 @@ class TablicaTFT(Bazowa):
                 fo = self._f(0.085)
                 t = f"~{op}'"
                 d.rectangle((xo, H * 0.1, xo + fo.getlength(t) + 20, H * 0.1 + fo.size * 1.25), fill=(226, 30, 36))
-                d.text((xo + 10, H * 0.1 + fo.size * 0.1), t, font=fo, fill=bialy)
+                d.text((xo + 10, H * 0.1 + fo.size * 0.1), t, font=fo, fill=(255, 255, 255))
             xn = W * 0.64
             d.text((xn, H * 0.035), "Numer / Number:", font=fi, fill=bialy)
             d.text((xn, H * 0.095), numer(r), font=fv, fill=bialy)
@@ -264,12 +268,18 @@ class TablicaTFT(Bazowa):
                 fc = T.czcionka(fc.size - 4, T.ARIAL_B)
             for n, l in enumerate(linie):
                 d.text((W * 0.012, H * (0.24 + n * 0.19)), l, font=fc, fill=bialy)
-            if r.get("koncowa"):
-                d.text((W * 0.012, H * 0.63), "Pociąg kończy bieg / This train terminates here", font=fi, fill=bialy)
-            else:
-                d.text((W * 0.012, H * 0.63), "Stacje pośrednie / Via stations:", font=fi, fill=bialy)
-                pasek(", ".join(r.get("przez") or []), int(W * 0.012), int(H * 0.685), W * 0.975,
-                      int(fv.size * 1.3), fv)
+            # stacje pośrednie: najpierw zawijane na tyle linijek, ile zmieści się nad przewoźnikiem,
+            # dopiero ostatnia linijka – przewijana, gdy reszta się nie mieści
+            y_et = 0.24 + len(linie) * 0.19 + 0.01
+            d.text((W * 0.012, H * y_et), "Stacje pośrednie / Via stations:", font=fi, fill=bialy)
+            fp = self._f(0.056, "r")
+            krok_l, y0 = 0.064, y_et + 0.055
+            n_lin = max(1, int((0.795 - y0) / krok_l + 1e-6))
+            for n, l in enumerate(zawin(", ".join(r.get("przez") or []), fp, W * 0.975, n_lin)):
+                pasek(l, int(W * 0.012), int(H * (y0 + n * krok_l)), W * 0.975, int(fp.size * 1.3), fp)
+            if r.get("koncowa"):                  # nad nazwą: skąd przyjeżdża
+                d.text((W * 0.012, H * 0.205), "Stacja początkowa / Starting station  ·  pociąg kończy bieg",
+                       font=fi, fill=bialy)
             d.text((W * 0.012, H * 0.80), "Przewoźnik / Operator:", font=fi, fill=bialy)
             d.text((W * 0.012, H * 0.855), przewoznik_pelny(r.get("przew")), font=fv, fill=bialy)
         if self.dane.get("demo"):
@@ -332,8 +342,9 @@ class TablicaLEDKraw(Bazowa):
     def rysuj(self, p):
         M = self.M
         pp = self.pociagi()
-        M.prostokat(0, 0, M.W, M.H, GRANAT if pp else WYGASZONE)
-        B = (255, 255, 255)
+        koncowa = bool(pp) and self.tryb != "lista" and pp[0].get("koncowa")
+        M.prostokat(0, 0, M.W, M.H, (KONCOWA_TLO if koncowa else GRANAT) if pp else WYGASZONE)
+        B = KONCOWA_TXT if koncowa else (255, 255, 255)
         d = ImageDraw.Draw(M.fb)
         if self.tryb == "lista":
             for i, r in enumerate(pp[:3]):
@@ -358,19 +369,25 @@ class TablicaLEDKraw(Bazowa):
             if op:
                 M.tekst("Opóźniony / Delayed:", 180, 6, 140, 14, self.f(12, "i"), B)
                 M.prostokat(180, 24, 70, 30, (226, 30, 36))
-                M.tekst(f"~{op}'", 180, 24, 70, 30, self.f(24), B, wyr="center")
+                M.tekst(f"~{op}'", 180, 24, 70, 30, self.f(24), (255, 255, 255), wyr="center")
             M.tekst("Numer / Number:", 330, 6, 180, 14, self.f(12, "i"), B)
             M.tekst(numer(r), 330, 22, 180, 24, self.f(20, "r"), B, scisk=0.7)
             fc = self.f(46)
             linie = zawin(r.get("cel", ""), fc, 504)
             for n, l in enumerate(linie):
                 M.tekst(l, 4, 60 + n * 48, 504, 50, fc, B, scisk=0.7)
+            # stacje pośrednie: zawijane na kilka linijek, przewija się tylko ostatnia (gdy reszta się nie mieści)
+            y_et = 60 + len(linie) * 48 + 2
+            M.tekst("Stacje pośrednie / Via stations:", 4, y_et, 504, 14, self.f(12, "i"), B)
+            fp = self.f(18, "r")
+            y0 = y_et + 15
+            n_lin = max(1, (204 - y0) // 20)
+            lin = zawin(", ".join(r.get("przez") or []), fp, 500, n_lin)
+            for n, l in enumerate(lin):
+                M.tekst(l, 4, y0 + n * 20, 504, 20, fp, B,
+                        przes=p if n == len(lin) - 1 and fp.getlength(l) > 500 else None, odstep=60)
             if r.get("koncowa"):
-                M.tekst("Pociąg kończy bieg / This train terminates here", 4, 160, 504, 14, self.f(12, "i"), B)
-            else:
-                M.tekst("Stacje pośrednie / Via stations:", 4, 160, 504, 14, self.f(12, "i"), B)
-                M.tekst(", ".join(r.get("przez") or []), 4, 175, 504, 26, self.f(21, "r"), B, przes=p,
-                        odstep=60)
+                M.tekst("Stacja początkowa / Starting station", 330, 47, 180, 12, self.f(11, "i"), B, scisk=0.7)
             M.tekst("Przewoźnik / Operator:", 4, 206, 504, 14, self.f(12, "i"), B)
             M.tekst(przewoznik_pelny(r.get("przew")), 4, 221, 504, 28, self.f(21, "r"), B)
 

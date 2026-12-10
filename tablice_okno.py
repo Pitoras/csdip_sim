@@ -397,9 +397,8 @@ class TablicaLED(TablicaMatrycowa):
         k["przew"] = [k["op"][0] + k["op"][1] + 2, r(24)]
         k["nr"] = [k["przew"][0] + k["przew"][1] + 2, r(72)]
         k["cel"] = [k["nr"][0] + k["nr"][1] + 2, r(196)]
-        # peron i tor przy prawej krawędzi
-        k["tor"] = [M.W - r(24) - 2, r(24)]
-        k["per"] = [k["tor"][0] - r(24) - 2, r(24)]
+        # peron przy prawej krawędzi (bez numeru toru – jak na tablicach CSDIP)
+        k["per"] = [M.W - r(26) - 2, r(26)]
         x = k["cel"][0] + k["cel"][1] + 4
         k["via"] = [x, max(40, k["per"][0] - x - 4)]
         self.K = k
@@ -425,7 +424,7 @@ class TablicaLED(TablicaMatrycowa):
                (K["cel"], "Stacja docelowa" if self.typ == "odjazdy" else N["celPl"], N["celEn"], N["celDe"]),
                (K["via"], "Stacje pośrednie/Informacje dodatkowe", "Via stations/Additional information",
                 "Zwischenstationen/Weitere Informationen"),
-               (K["per"], "Peron", "Platform", "Bahnsteig"), (K["tor"], "Tor", "Track", "Gleis")]
+               (K["per"], "Peron", "Platform", "Bahnsteig")]
         for k, pl, en, de in kol:
             x = self.dx + k[0] * S
             cv.create_text(x, self.oy + 31 * S, anchor="sw", text=pl, fill=N["kolor"],
@@ -451,14 +450,24 @@ class TablicaLED(TablicaMatrycowa):
             M.tekst(r.get("godz"), K["czas"][0], y, K["czas"][1], h, self.fb(14), self.BIALY)
             if odw or r.get("opozn", 0) > 0:
                 m = max(1, round(3 * f))
-                M.prostokat(K["op"][0], y + m, K["op"][1], h - 2 * m, self.CZERWONY)
-                M.tekst("odw." if odw else f"~{r['opozn']}'", K["op"][0], y + m, K["op"][1], h - 2 * m,
+                hh = h - 2 * m                      # czerwona „pigułka” – półkola po lewej i prawej
+                ImageDraw.Draw(M.fb).rounded_rectangle(
+                    (K["op"][0], y + m, K["op"][0] + K["op"][1] - 1, y + m + hh - 1), radius=hh // 2,
+                    fill=self.CZERWONY)
+                M.tekst("odw." if odw else f"~{r['opozn']}'", K["op"][0], y + m, K["op"][1], hh,
                         self.fb(11), self.BIALY, wyr="center", scisk=0.7)
             prz = (r.get("przew") or r.get("kat") or "").upper()[:3]
             M.tekst(prz, K["przew"][0], y, K["przew"][1], h, self.fb(13), self.BIALY, scisk=0.7)
             nr = " ".join(x for x in (r.get("kat"), r.get("numer")) if x)
-            opis = f"{nr} *** {r['nazwa'].upper()} ***" if r.get("nazwa") else nr
-            M.tekst(opis, K["nr"][0], y, K["nr"][1], h, self.fr(9), self.BIALY, przes=p * 0.8, odstep=24)
+            if r.get("nazwa"):                      # numer i nazwa w dwóch linijkach
+                h2 = h // 2
+                M.tekst(nr, K["nr"][0], y + 1, K["nr"][1], h2, self.fr(8.5), self.BIALY, scisk=0.75)
+                nz = r["nazwa"].upper()
+                f2 = self.fr(7.5)
+                M.tekst(nz, K["nr"][0], y + h2, K["nr"][1], h - h2 - 1, f2, self.BIALY,
+                        przes=p * 0.6 if f2.getlength(nz) > K["nr"][1] else None, odstep=24)
+            else:
+                M.tekst(nr, K["nr"][0], y, K["nr"][1], h, self.fr(9), self.BIALY, scisk=0.75)
             M.tekst(r.get("cel"), K["cel"][0], y, K["cel"][1], h, self.fb(15),
                     (255, 170, 170) if odw else self.ROZOWY, scisk=0.72)
             via = []
@@ -468,8 +477,6 @@ class TablicaLED(TablicaMatrycowa):
             M.tekst("   ·   ".join(via), K["via"][0], y, K["via"][1], h, self.fr(13), self.ROZOWY,
                     przes=p, odstep=60)
             M.tekst(r.get("peron"), K["per"][0], y, K["per"][1], h, self.fb(15), self.BIALY, wyr="center",
-                    scisk=0.7)
-            M.tekst(r.get("tor"), K["tor"][0], y, K["tor"][1], h, self.fb(15), self.BIALY, wyr="center",
                     scisk=0.7)
 
     def ustaw_dane(self, d):
