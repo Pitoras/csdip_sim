@@ -3,13 +3,27 @@
 Numeracja: MAJOR.MINOR.PATCH – MINOR to nowe funkcje, PATCH to same poprawki.
 Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy program) i `_kod.zip` (kod źródłowy).
 
-## Niewydane
+## 1.5.0 – w przygotowaniu
 
 ### Nowe
-- Nowy silnik mowy **Piper** (testowo): lokalny neuronowy TTS offline z własnymi modelami – pary plików
-  `NAZWA.onnx` + `NAZWA.onnx.json` w `dane/piper`; wybór modelu przez „Wykryj głosy”, tempo jak w SAPI.
+- **Własny głos CSDIP**: nowy silnik mowy **Piper** – lokalny neuronowy TTS offline, bez kluczy i internetu.
+  Model `pl_PL-plk-medium` jest dołączony do programu (folder `piper` obok exe); własne modele – pary
+  `NAZWA.onnx` + `NAZWA.onnx.json` – można dorzucać do `dane/piper`. Wybór modelu przez „Wykryj głosy”,
+  tempo jak w SAPI.
+- Ustawienia → Synteza mowy: ramka z zalecaną konfiguracją i przyciskiem „Ustaw zalecane” (Piper, tryb
+  modułów, szukanie gotowych nagrań, własny folder nagrań CSDIP).
 - Zapowiedzi: pociąg kategorii R przewoźnika PolRegio (Przewozy Regionalne, PR) zapowiadany jako „pociąg Regio” (bez nazwy przewoźnika) zamiast „pociąg osobowy”; generator fraz tworzy też „pociąg Regio”.
 - Okno „O programie”: klikalny link do strony projektu na GitHubie (nowe wersje, kod, paczki nagrań).
+
+### Zmiany
+- Domyślna konfiguracja (pierwsze uruchomienie, bez `konfiguracja.json`): silnik Piper z głosem CSDIP,
+  tryb modułów, szukanie gotowych nagrań, własny folder nagrań `CSDIP`. Istniejące ustawienia bez zmian.
+- Wydanie: paczka `_exe.zip` zawiera folder `piper` z modelem głosu CSDIP.
+
+### Poprawki
+- Gong z pliku spoza folderu programu był zastępowany wbudowanym: ścieżka jest teraz rozwijana
+  (cudzysłowy, %USERPROFILE%, ~, ścieżki względne liczone od folderu programu, nie od bieżącego katalogu),
+  plik może być też MP3/FLAC/OGG, a powód, dla którego gra wbudowany gong, trafia do dziennika.
 
 ## 1.2.0 – 2026-12-10
 

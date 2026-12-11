@@ -1199,7 +1199,19 @@ class Ustawienia(tk.Toplevel):
             lf = ttk.LabelFrame(f, text=sekcja)
             lf.grid(row=r, column=0, sticky="we", padx=8, pady=6)
             lf.columnconfigure(1, weight=1)
-            for i, (k, etyk, typ, szer) in enumerate(pola):
+            if sekcja == "Synteza mowy":
+                # zalecana konfiguracja do współpracy z wbudowanym modelem Piper i paczką nagrań CSDIP
+                ram = tk.Frame(lf, bg="#eef4fb", highlightbackground="#9fbbe0", highlightthickness=1)
+                ram.grid(row=0, column=0, columnspan=3, sticky="we", padx=4, pady=(4, 8))
+                tk.Label(ram, bg="#eef4fb", justify="left", anchor="w", wraplength=560, text=(
+                    "Zalecana konfiguracja (głos CSDIP – model Piper dołączony do programu):\n"
+                    "• Silnik: Piper – własny model offline\n"
+                    "• Tryb syntezy: moduły\n"
+                    "• Włączone „Przed syntezą szukaj gotowych nagrań…”\n"
+                    "• Własny folder nagrań: CSDIP (rozpakowana paczka CSDIP_paczka_nagran do dane\\nagrania)")
+                         ).pack(side="left", padx=6, pady=4, fill="x", expand=True)
+                ttk.Button(ram, text="Ustaw zalecane", command=self.zalecane).pack(side="right", padx=6)
+            for i, (k, etyk, typ, szer) in enumerate(pola, start=1 if sekcja == "Synteza mowy" else 0):
                 val = self.z.cfg.get(k, E.DOMYSLNA_KONFIG.get(k))
                 if typ == "bool":
                     # pole wyboru z opisem po prawej – długie opisy nie rozpychają kolumny etykiet
@@ -1289,6 +1301,20 @@ class Ustawienia(tk.Toplevel):
             self.z.cfg[k] = val
         self.z.cfg["glos_" + str(self.z.cfg.get("tts"))] = self.z.cfg.get("glos", "")
         self._ost_silnik = self.z.cfg.get("tts")
+
+    def zalecane(self):
+        """Wypełnia pola zalecaną konfiguracją (zapis dopiero po „Zapisz”)."""
+        ust = {"tts": T.OPISY["piper"], "tryb": "moduly", "nagrania_wszedzie": True, "moduly_scalaj": True,
+               "folder_nagran": "CSDIP"}
+        for k, w in ust.items():
+            if k in self.uv:
+                self.uv[k][0].set(w)
+        if "glos" in self.uv:
+            self.uv["glos"][0].set(T.PIPER_DOMYSLNY)
+        if not os.path.isdir(os.path.join(T.NAGRANIA, "CSDIP")):
+            messagebox.showinfo(TYTUL, "Ustawione. Folderu dane\\nagrania\\CSDIP jeszcze nie ma – rozpakuj tam paczkę "
+                                "CSDIP_paczka_nagran (z wydania na GitHubie). Do tego czasu brakujące frazy "
+                                "wygeneruje model Piper.", parent=self)
 
     def zapisz(self):
         self.odczytaj()

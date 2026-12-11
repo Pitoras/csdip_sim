@@ -13,6 +13,8 @@ if not exist "dist\dane" mkdir "dist\dane"
 xcopy /E /I /Y "dane\logotypy\CZYTAJ.txt" "dist\dane\logotypy\" >nul 2>nul
 xcopy /E /I /Y "dane\dzwieki\CZYTAJ.txt" "dist\dane\dzwieki\" >nul 2>nul
 copy /Y "LICENSE" "dist\LICENSE.txt" >nul
+rem model glosu Piper (CSDIP) obok exe
+xcopy /E /I /Y "piper" "dist\piper\" >nul
 echo.
 echo Gotowe: dist\CSDIP Sim.exe
 echo Ustawienia i nagrania beda w folderze dist\dane obok exe.

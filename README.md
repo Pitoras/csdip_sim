@@ -78,7 +78,7 @@ Ewa z dworców to głos IVONA. Amazon kupił IVONĘ i ten sam głos udostępnia 
 | **Głosy Windows 32-bit** | To samo, ale przez 32-bitowy PowerShell, bo starsze instalki IVONA rejestrują się tylko dla 32 bitów. |
 | **Edge TTS** | Darmowy, online (Zofia/Marek). |
 | **ElevenLabs – Franek** | Klucz API ElevenLabs (Ustawienia albo `dane/elevenlabs_klucz.txt`, albo zmienna `ELEVEN_API_KEY`). „Wykryj głosy” pobiera głosy z konta i sam wybiera Franka. Model, stabilność, podobieństwo, styl i seed ustawisz w Ustawieniach. Każdy tekst idzie do API raz, potem leci z cache; zmiana modelu lub ustawień głosu generuje fragmenty od nowa. |
-| **Piper (testowo)** | Lokalny neuronowy TTS, offline i bez kluczy. Wrzuć model – parę plików `NAZWA.onnx` i `NAZWA.onnx.json` – do `dane/piper`, wybierz go przez „Wykryj głosy”. Ze źródeł: `pip install piper-tts`. |
+| **Piper – głos CSDIP (zalecany)** | Lokalny neuronowy TTS, offline i bez kluczy. Model `pl_PL-plk-medium` jest dołączony (folder `piper` obok programu); własne modele – pary `NAZWA.onnx` + `NAZWA.onnx.json` – do `dane/piper`. Ze źródeł: `pip install piper-tts`. Zalecana konfiguracja: Piper, tryb modułów, „Przed syntezą szukaj gotowych nagrań”, własny folder nagrań `CSDIP` (przycisk „Ustaw zalecane” w Ustawieniach). |
 | **Test – piski** | Do sprawdzania programu bez syntezatora. |
 
 Tryby syntezy:

@@ -57,6 +57,7 @@ jobs:
           Copy-Item "dist/CSDIP Sim.exe" "$d/"
           Copy-Item LICENSE "$d/LICENSE.txt"
           Copy-Item CHANGELOG.md "$d/"
+          Copy-Item -Recurse piper "$d/piper"      # model głosu Piper (CSDIP) obok exe
           Copy-Item dane/logotypy/CZYTAJ.txt "$d/dane/logotypy/"
           Copy-Item dane/dzwieki/CZYTAJ.txt "$d/dane/dzwieki/"
           Compress-Archive -Path "$d" -DestinationPath "CSDIP_Sim_${v}_exe.zip"
@@ -78,7 +79,7 @@ jobs:
               "\n\n---\n**Pobieranie**\n"
               "- `CSDIP_Sim_v" + w + "_exe.zip` – gotowy program: rozpakuj i uruchom `CSDIP Sim.exe`. "
               "Ustawienia i nagrania program trzyma w folderze `dane` obok exe. "
-              "Głos IVONA nie jest dołączony – używane są głosy zainstalowane w Windows (SAPI).\n"
+              "W folderze `piper` jest dołączony głos CSDIP (model Piper, offline).\n"
               "- `CSDIP_Sim_v" + w + "_kod.zip` – kod źródłowy tej wersji (Python 3.10+, "
               "`pip install -r requirements.txt`, uruchom `CSDIP Sim.pyw`).")
           open("opis.md", "w", encoding="utf-8").write(opis)

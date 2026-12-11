@@ -43,6 +43,22 @@ class BladTTS(Exception):
     pass
 
 
+def sciezka_uzytkownika(p):
+    """Ścieżka wpisana/wybrana przez użytkownika: bez cudzysłowów, ze zmiennymi (%USERPROFILE%, ~);
+    względna – liczona od folderu programu albo dane/, nie od bieżącego katalogu (inny przy exe)."""
+    p = str(p or "").strip().strip('"').strip("'").strip()
+    if not p:
+        return ""
+    p = os.path.normpath(os.path.expanduser(os.path.expandvars(p)))
+    if os.path.isabs(p):
+        return p
+    for baza in (E.KATALOG, E.DANE, os.getcwd()):
+        q = os.path.join(baza, p)
+        if os.path.exists(q):
+            return q
+    return os.path.join(E.KATALOG, p)
+
+
 def nazwa_pliku(tekst: str) -> str:
     t = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", tekst.strip()).strip(" .")
     return t[:120] or "_"
@@ -393,16 +409,30 @@ class SilnikElevenLabs(Silnik):
         return out
 
 
-PIPER = os.path.join(E.DANE, "piper")       # modele głosów Piper: *.onnx + *.onnx.json
+PIPER = os.path.join(E.DANE, "piper")       # modele głosów Piper użytkownika: *.onnx + *.onnx.json
+# model dołączony do programu: folder „piper” obok exe (albo w kodzie źródłowym)
+PIPER_FOLDERY = [PIPER] + list(dict.fromkeys(os.path.join(k, "piper") for k in (E.KATALOG, E.ZASOBY)))
+PIPER_DOMYSLNY = "pl_PL-plk-medium"
 _piper_cache = {}
 
 
+def _plik_modelu(nazwa):
+    for d in PIPER_FOLDERY:
+        p = os.path.join(d, nazwa + ".onnx")
+        if os.path.exists(p):
+            return p
+    return None
+
+
 def modele_piper():
-    """Modele w dane/piper (nazwa pliku bez .onnx)."""
-    try:
-        return sorted(n[:-5] for n in os.listdir(PIPER) if n.lower().endswith(".onnx"))
-    except OSError:
-        return []
+    """Modele z dane/piper i folderu „piper” programu (nazwa pliku bez .onnx); dołączony – pierwszy."""
+    m = set()
+    for d in PIPER_FOLDERY:
+        try:
+            m |= {n[:-5] for n in os.listdir(d) if n.lower().endswith(".onnx")}
+        except OSError:
+            pass
+    return sorted(m, key=lambda n: (n != PIPER_DOMYSLNY, n.lower()))
 
 
 class SilnikPiper(Silnik):
@@ -419,12 +449,13 @@ class SilnikPiper(Silnik):
 
     def _model(self):
         nazwa = self.nazwa_glosu()
-        p = nazwa if nazwa.lower().endswith(".onnx") and os.path.isabs(nazwa) else os.path.join(PIPER, nazwa + ".onnx")
-        if not os.path.exists(p):
+        p = nazwa if nazwa.lower().endswith(".onnx") and os.path.isabs(nazwa) else _plik_modelu(nazwa)
+        if not p:
             raise BladTTS(f"brak modelu Piper „{nazwa}” – wrzuć NAZWA.onnx i NAZWA.onnx.json do {PIPER}")
         j = p + ".json"
         if not os.path.exists(j):                       # np. „ba939158-NAZWA.onnx.json” po pobraniu
-            kand = [os.path.join(PIPER, n) for n in os.listdir(PIPER)
+            kat = os.path.dirname(p)
+            kand = [os.path.join(kat, n) for n in os.listdir(kat)
                     if n.lower().endswith(".onnx.json") and n.endswith(os.path.basename(p) + ".json")]
             if not kand:
                 raise BladTTS(f"brak pliku konfiguracji {os.path.basename(j)} obok modelu")
@@ -776,10 +807,41 @@ class Lektor:
         return a
 
     def gong(self):
-        p = self.cfg.get("gong_plik")
-        if p and os.path.exists(p):
+        """Gong z pliku użytkownika (dowolne miejsce na dysku; WAV, a z miniaudio też MP3/FLAC/OGG), a gdy
+        się nie da – wbudowany. Powód porażki trafia do dziennika i paska stanu (raz na plik)."""
+        p = sciezka_uzytkownika(self.cfg.get("gong_plik"))
+        if not p:
+            return A.gong_syntetyczny()
+        try:
+            mt = os.path.getmtime(p)
+        except OSError:
+            self._zgloś_gong(p, "nie ma takiego pliku")
+            return A.gong_syntetyczny()
+        c = getattr(self, "_gong_cache", None)
+        if c and c[0] == (p, mt):
+            return c[1]
+        try:
+            a = A.wczytaj_wav(p)
+        except Exception as e:
             try:
-                return A.wczytaj_wav(p)
-            except Exception as e:
-                print("gong:", e)
-        return A.gong_syntetyczny()
+                import miniaudio
+                d = miniaudio.decode_file(p, output_format=miniaudio.SampleFormat.SIGNED16, nchannels=1,
+                                          sample_rate=A.RATE)
+                a = np.frombuffer(d.samples.tobytes(), "<i2").astype(np.float32) / 32768
+            except Exception:
+                self._zgloś_gong(p, f"nie da się odczytać ({e})")
+                return A.gong_syntetyczny()
+        self._gong_cache = ((p, mt), a)
+        return a
+
+    def _zgloś_gong(self, p, powod):
+        if getattr(self, "_gong_blad", None) == (p, powod):
+            return
+        self._gong_blad = (p, powod)
+        msg = f"Gong: {p} – {powod}; gra wbudowany"
+        print(msg)
+        try:
+            import live
+            live.dziennik("BŁĄD " + msg)
+        except Exception:
+            pass
