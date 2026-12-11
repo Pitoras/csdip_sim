@@ -1482,9 +1482,10 @@ def wczytaj_ustawienia():
 class OknoTablicy(tk.Toplevel):
     """Okno z tablicą. Można otworzyć kilka (np. odjazdy i przyjazdy na dwóch monitorach)."""
 
-    def __init__(self, app, typ=None, styl=None):
+    def __init__(self, app, typ=None, styl=None, zrodlo="lokalne"):
         super().__init__(app)
         self.app = app
+        self.zrodlo = zrodlo                    # „lokalne” (własny rozkład) albo „live” (API, okno Na żywo)
         self.u = wczytaj_ustawienia()
         if typ:
             self.u["typ"] = typ
@@ -1598,7 +1599,7 @@ class OknoTablicy(tk.Toplevel):
         if self.u["typ"] != "peron" or not hasattr(self, "cb_peron") or not self.cb_peron.winfo_exists():
             return
         try:
-            d = d or self.app.dane_peronow()
+            d = d or self.app.dane_peronow(self.zrodlo)
         except Exception:
             return
         perony = [p["peron"] for p in d.get("perony", [])]
@@ -1833,11 +1834,11 @@ class OknoTablicy(tk.Toplevel):
     def pobierz(self, panel):
         try:
             if panel["zrodlo"] == "peron":
-                d = self.app.dane_peronow()
+                d = self.app.dane_peronow(self.zrodlo)
                 self.uzupelnij_perony(d)
                 klucz = json.dumps(d, sort_keys=True, default=str)
             else:
-                d = self.app.dane_tablicy(panel["zrodlo"])
+                d = self.app.dane_tablicy(panel["zrodlo"], self.zrodlo)
                 klucz = json.dumps(d.get("wiersze"), sort_keys=True, default=str) + str(d.get("demo"))
         except Exception as e:            # dane mają nie wywalać tablicy
             print("tablica:", e)

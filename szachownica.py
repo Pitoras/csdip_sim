@@ -303,10 +303,10 @@ class Komorka:
             return None
         try:
             if self.typ == "peron":
-                d = self.app.dane_peronow()
+                d = self.app.dane_peronow(self.okno.zrodlo)
                 klucz = json.dumps(d, sort_keys=True, default=str)
             else:
-                d = self.app.dane_tablicy(self.typ)
+                d = self.app.dane_tablicy(self.typ, self.okno.zrodlo)
                 klucz = json.dumps(d.get("wiersze"), sort_keys=True, default=str) + str(d.get("demo"))
         except Exception as e:
             print("szachownica:", e)
@@ -395,9 +395,10 @@ class OknoSzachownicy(tk.Toplevel):
     pelny_ekran_ = T.OknoTablicy.pelny_ekran
     daj_dzwiek = T.OknoTablicy.daj_dzwiek
 
-    def __init__(self, app):
+    def __init__(self, app, zrodlo="lokalne"):
         super().__init__(app)
         self.app = app
+        self.zrodlo = zrodlo                    # „lokalne” (własny rozkład) albo „live” (API)
         self.title("Tablice – szachownica")
         self.geometry("1400x800")
         self.configure(bg="#000000")
@@ -465,6 +466,8 @@ class OknoSzachownicy(tk.Toplevel):
 
     # --- układy dla stacji
     def stacja(self):
+        if hasattr(self.app, "nazwa_stacji"):
+            return (self.app.nazwa_stacji(self.zrodlo) or "").strip()
         return (self.app.z.cfg.get("stacja_nazwa") or "").strip() if hasattr(self.app, "z") else ""
 
     # --- profile układu (tylko bieżącej stacji)
@@ -584,7 +587,8 @@ class OknoSzachownicy(tk.Toplevel):
     def _perony_stacji(self):
         """{peron: {tory}} z całego wczytanego rozkładu stacji albo None, gdy stacja nie jest wczytana."""
         import tablice
-        t = getattr(self.app, "tablica_aktywna", None)
+        t = self.app.tablica_dla(self.zrodlo) if hasattr(self.app, "tablica_dla") else \
+            getattr(self.app, "tablica_aktywna", None)
         if t is None or not t.postoje:
             return None
         return tablice.wszystkie_perony(t)
@@ -595,8 +599,9 @@ class OknoSzachownicy(tk.Toplevel):
         perony = self._perony_stacji()
         if not st or perony is None:
             if not pyt_auto:
-                messagebox.showinfo("Szachownica", "Najpierw wczytaj stację w oknie „Na żywo” – układ "
-                                    "powstaje z peronów i torów jej rozkładu.", parent=self)
+                messagebox.showinfo("Szachownica", ("Najpierw wczytaj stację w oknie „Na żywo”" if
+                                    self.zrodlo == "live" else "Najpierw dodaj pociągi w zakładce „Tablice”")
+                                    + " – układ powstaje z peronów i torów rozkładu.", parent=self)
             return
         if st != self.st_klucz:                      # okno pokazuje inną stację (bez „zmieniaj razem ze stacją”)
             if not self.czy_porzucic():
@@ -942,7 +947,7 @@ class DialogPola(tk.Toplevel):
 
         if typ == "peron":
             try:
-                d = self.okno.app.dane_peronow()
+                d = self.okno.app.dane_peronow(self.okno.zrodlo)
             except Exception:
                 d = {"perony": []}
             perony = [p["peron"] for p in d.get("perony", [])]

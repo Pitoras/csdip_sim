@@ -23,7 +23,7 @@ a = Analysis(
     pathex=["."],
     binaries=dodatkowe_bin,
     datas=[("web", "web"), ("dzwieki", "dzwieki"), ("LICENSE", "."), ("CHANGELOG.md", ".")] + dodatkowe_dane,
-    hiddenimports=ukryte + ["PIL._tkinter_finder", "flipdot", "kropki", "kropki_czcionki", "skroty", "peronowe", "szachownica", "generator_fraz"],
+    hiddenimports=ukryte + ["PIL._tkinter_finder", "flipdot", "kropki", "kropki_czcionki", "skroty", "peronowe", "szachownica", "generator_fraz", "lokalne", "lokalne_ui"],
     excludes=["matplotlib", "pandas", "scipy", "IPython", "pytest"],
     noarchive=False,
 )

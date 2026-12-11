@@ -6,6 +6,14 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ## 1.5.0 – w przygotowaniu
 
 ### Nowe
+- **Własny rozkład jazdy (dane lokalne)**: okno główne ma teraz zakładki „Zapowiedzi” i **„Tablice”**.
+  W „Tablicach” wpisujesz pociągi (przyjazd/odjazd, kategoria, numer, nazwa, przewoźnik, relacja, przez,
+  peron, tor, opóźnienie, odwołanie) – na tej podstawie działają tablice odjazdów, przyjazdów,
+  krawędziowe i szachownica. Cykl dobowy: rozkład powtarza się codziennie i tablice same przechodzą
+  przez północ. Zapis/odczyt do osobnego pliku (JSON), roboczy rozkład zapisuje się sam. AUTOMAT
+  zapowiedzi na danych lokalnych.
+- Tablice z menu głównego („Tablice”) korzystają z własnego rozkładu; tablice na danych z API otwiera
+  się przyciskiem „🖥 Tablice” w oknie „Na żywo”.
 - **Własny głos CSDIP**: nowy silnik mowy **Piper** – lokalny neuronowy TTS offline, bez kluczy i internetu.
   Model `pl_PL-plk-medium` jest dołączony do programu (folder `piper` obok exe); własne modele – pary
   `NAZWA.onnx` + `NAZWA.onnx.json` – można dorzucać do `dane/piper`. Wybór modelu przez „Wykryj głosy”,

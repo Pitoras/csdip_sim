@@ -106,11 +106,11 @@ class OknoNaZywo(tk.Toplevel):
         mb.pack(side="left", padx=4)
         ttk.Button(akc, text="→ Do formularza", command=self.do_formularza).pack(side="left", padx=10)
         ttk.Button(akc, text="Przygotuj nagrania (najbliższe 2 h)", command=self.przygotuj).pack(side="right")
-        mt = ttk.Menubutton(akc, text="Tablice ▾")
-        mtm = tk.Menu(mt, tearoff=0)
-        self.app.menu_tablic(mtm)
-        mt["menu"] = mtm
-        mt.pack(side="right", padx=8)
+        # tablice na danych z API (na żywo); tablice z menu głównego korzystają z własnego rozkładu
+        self.b_tab = tk.Button(akc, text="🖥  Tablice", font=("Segoe UI", 10, "bold"), bg="#1d4f91", fg="white",
+                               activebackground="#2b67b5", activeforeground="white", relief="flat", padx=12,
+                               command=lambda: self.app.pokaz_menu_tablic(self.b_tab, "live"))
+        self.b_tab.pack(side="right", padx=8)
 
         self.txt_log = tk.Text(self, height=9, wrap="word", state="disabled", font=("Consolas", 9))
         self.txt_log.pack(fill="both", padx=6, pady=(0, 6))

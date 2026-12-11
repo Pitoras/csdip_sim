@@ -192,17 +192,25 @@ class App(tk.Tk):
             ttk.Style().theme_use("clam")
 
         self.buduj_menu()
-        gora = ttk.Frame(self)
+        sb = ttk.Frame(self)
+        sb.pack(side="bottom", fill="x")
+        # zakładki: „Zapowiedzi” (formularz komunikatu) i „Tablice” (własny rozkład – dane lokalne)
+        self.nb = ttk.Notebook(self)
+        self.nb.pack(fill="both", expand=True, padx=4, pady=(4, 0))
+        zap = ttk.Frame(self.nb)
+        self.nb.add(zap, text="  Zapowiedzi  ")
+        gora = ttk.Frame(zap)
         gora.pack(fill="both", expand=False, padx=6, pady=(6, 0))
         self.buduj_typy(gora)
         self.buduj_parametry(gora)
         self.buduj_pociag(gora)
-        dol = ttk.Frame(self)
+        dol = ttk.Frame(zap)
         dol.pack(fill="both", expand=True, padx=6, pady=6)
         self.buduj_podglad(dol)
+        import lokalne_ui
+        self.panel_tablic = lokalne_ui.PanelTablic(self.nb, self)
+        self.nb.add(self.panel_tablic, text="  Tablice (własny rozkład)  ")
 
-        sb = ttk.Frame(self)
-        sb.pack(fill="x")
         self.status_v = tk.StringVar()
         ttk.Label(sb, textvariable=self.status_v, anchor="w").pack(side="left", fill="x", expand=True, padx=6)
         self.silnik_v = tk.StringVar()
@@ -313,10 +321,9 @@ class App(tk.Tk):
         f.add_separator()
         f.add_command(label="Zakończ", command=self.destroy)
         m.add_cascade(label="Plik", menu=f)
+        m.add_command(label="Zapowiedzi", command=lambda: self.nb.select(0))
+        m.add_command(label="Tablice", command=lambda: self.nb.select(self.panel_tablic))
         m.add_command(label="Na żywo", command=self.otworz_live)
-        t = tk.Menu(m, tearoff=0)
-        self.menu_tablic(t)
-        m.add_cascade(label="Tablice", menu=t)
         p = tk.Menu(m, tearoff=0)
         p.add_command(label="Wytyczne Ipi-9 (strona PLK)…", command=lambda: webbrowser.open(
             "https://www.plk-sa.pl/klienci-i-kontrahenci/akty-prawne-i-przepisy/"
@@ -354,41 +361,67 @@ class App(tk.Tk):
         ttk.Button(w, text="Zamknij", command=w.destroy).pack(pady=(0, 12))
 
     # --- tablice odjazdów: w oknie programu (Tk) albo w przeglądarce (serwer w tle)
-    tablica_aktywna = None          # ustawia okno „Na żywo”
+    tablica_aktywna = None          # ustawia okno „Na żywo” (dane z API)
+    _zrodlo_www = "lokalne"         # z czego korzystają tablice w przeglądarce (ostatnio otwierane)
 
-    def menu_tablic(self, t):
-        """Wspólne menu tablic (pasek menu i okno „Na żywo”)."""
+    def tablica_dla(self, zrodlo):
+        """„live” – rozkład z API (okno Na żywo), „lokalne” – własny rozkład z zakładki Tablice."""
+        if zrodlo == "live":
+            return self.tablica_aktywna
+        p = getattr(self, "panel_tablic", None)
+        return p.tablica() if p is not None else None
+
+    def nazwa_stacji(self, zrodlo):
+        if zrodlo == "live":
+            return self.z.cfg.get("stacja_nazwa", "")
+        p = getattr(self, "panel_tablic", None)
+        return (p.dane.get("stacja") or "").strip() if p is not None else ""
+
+    def menu_tablic(self, t, zrodlo="lokalne"):
+        """Menu tablic dla danego źródła danych (zakładka Tablice – lokalne, okno Na żywo – live)."""
         for typ, opis in (("odjazdy", "odjazdy"), ("przyjazdy", "przyjazdy"),
                           ("dzielona", "odjazdy + przyjazdy (podział)"), ("peron", "peronowa (krawędziowa)")):
-            t.add_command(label=f"Tablica w oknie – {opis}", command=lambda ty=typ: self.okno_tablicy(ty))
-        t.add_command(label="Szachownica tablic (kilka tablic w jednym oknie)…", command=self.okno_szachownicy)
+            t.add_command(label=f"Tablica w oknie – {opis}",
+                          command=lambda ty=typ: self.okno_tablicy(ty, zrodlo=zrodlo))
+        t.add_command(label="Szachownica tablic (kilka tablic w jednym oknie)…",
+                      command=lambda: self.okno_szachownicy(zrodlo))
         t.add_separator()
         w = tk.Menu(t, tearoff=0)
         for typ in ("odjazdy", "przyjazdy"):
             for nazwa, strona in (("klapkowa (Solari)", "klapki"), ("LED (moduły 96×64)", "led"), ("LCD", "lcd")):
                 w.add_command(label=f"{typ.capitalize()} – {nazwa}",
-                              command=lambda s=strona, ty=typ: self.otworz_tablice(s, ty))
+                              command=lambda s=strona, ty=typ: self.otworz_tablice(s, ty, zrodlo))
             w.add_separator()
-        w.add_command(label="Kopiuj adresy tablic (do przeglądarki na innym ekranie)", command=self.adresy_tablic)
+        w.add_command(label="Kopiuj adresy tablic (do przeglądarki na innym ekranie)",
+                      command=lambda: (setattr(self, "_zrodlo_www", zrodlo), self.adresy_tablic()))
         t.add_cascade(label="W przeglądarce", menu=w)
 
-    def okno_szachownicy(self):
+    def pokaz_menu_tablic(self, przycisk, zrodlo):
+        """Menu tablic rozwijane pod przyciskiem „Tablice”."""
+        m = tk.Menu(przycisk, tearoff=0)
+        self.menu_tablic(m, zrodlo)
+        try:
+            m.tk_popup(przycisk.winfo_rootx(), przycisk.winfo_rooty() + przycisk.winfo_height())
+        finally:
+            m.grab_release()
+
+    def okno_szachownicy(self, zrodlo="lokalne"):
         try:
             import szachownica
         except ImportError as e:
             messagebox.showerror("Tablice", f"Do tablic w oknie potrzebny jest Pillow i numpy:\n\n"
                                  f"pip install pillow numpy\n\n({e})", parent=self)
             return
-        szachownica.OknoSzachownicy(self)
+        szachownica.OknoSzachownicy(self, zrodlo)
 
-    def okno_tablicy(self, typ, styl=None):
+    def okno_tablicy(self, typ, styl=None, zrodlo="lokalne"):
         try:
             import tablice_okno
         except ImportError as e:
             messagebox.showerror("Tablica", f"Do tablic w oknie potrzebny jest Pillow i numpy:\n\n"
                                  f"pip install pillow numpy\n\n({e})", parent=self)
             return
-        tablice_okno.OknoTablicy(self, typ, styl)
+        tablice_okno.OknoTablicy(self, typ, styl, zrodlo)
 
     def serwer_tablic(self):
         if getattr(self, "_serwer", None) is None:
@@ -400,21 +433,22 @@ class App(tk.Tk):
                 self._serwer = None
         return self._serwer
 
-    def dane_tablicy(self, typ):
-        """Wywoływane z wątku serwera – bez dotykania Tk."""
+    def dane_tablicy(self, typ, zrodlo=None):
+        """Wywoływane też z wątku serwera – bez dotykania Tk."""
         import tablice
         from datetime import datetime as _dt
-        t = self.tablica_aktywna
+        zrodlo = zrodlo or self._zrodlo_www
+        t = self.tablica_dla(zrodlo)
         if t is not None and t.postoje:
-            return {"stacja": self.z.cfg.get("stacja_nazwa", ""), "typ": typ, "demo": False,
+            return {"stacja": self.nazwa_stacji(zrodlo), "typ": typ, "demo": False,
                     "czas": _dt.now().isoformat(timespec="seconds"), "wiersze": tablice.wiersze(t, self.z.cfg, typ)}
         return {"stacja": "Stacja przykładowa", "typ": typ, "demo": True,
                 "czas": _dt.now().isoformat(timespec="seconds"), "wiersze": tablice.wiersze_demo(typ)}
 
-    def dane_peronow(self):
+    def dane_peronow(self, zrodlo=None):
         """Pociągi wjeżdżające i stojące przy peronach (tablice peronowe / krawędziowe)."""
         import tablice
-        t = self.tablica_aktywna
+        t = self.tablica_dla(zrodlo or self._zrodlo_www)
         if t is not None and t.postoje:
             d = tablice.peronowe(t, self.z.cfg)
             d["demo"] = False
@@ -423,7 +457,8 @@ class App(tk.Tk):
         d["demo"] = True
         return d
 
-    def otworz_tablice(self, strona, typ):
+    def otworz_tablice(self, strona, typ, zrodlo="lokalne"):
+        self._zrodlo_www = zrodlo
         s = self.serwer_tablic()
         if s:
             webbrowser.open(s.adres(f"{strona}.html?typ={typ}"))
