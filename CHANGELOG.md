@@ -6,6 +6,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ## Niewydane
 
 ### Nowe
+- Zapowiedzi: pociąg kategorii R przewoźnika PolRegio (Przewozy Regionalne, PR) zapowiadany jako „pociąg Regio” zamiast „pociąg osobowy”; generator fraz tworzy też „pociąg Regio”.
 - Okno „O programie”: klikalny link do strony projektu na GitHubie (nowe wersje, kod, paczki nagrań).
 
 ## 1.2.0 – 2026-12-10

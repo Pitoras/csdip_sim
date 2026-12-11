@@ -685,6 +685,12 @@ def _czas(s):
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def jest_polregio(przewoznik):
+    """PolRegio / Przewozy Regionalne / kod PR."""
+    p = (przewoznik or "").strip().lower()
+    return p in ("pr", "polregio", "przewozy regionalne") or "polregio" in p or "przewozy regionalne" in p
+
+
 class Budowniczy:
     def __init__(self, zasoby: Zasoby):
         self.z = zasoby
@@ -692,7 +698,10 @@ class Budowniczy:
 
     # --- pola
     def kat(self, zp):
-        return self.z.kategorie.get(zp.kategoria) or self.z.kategorie.get((zp.kategoria or "").upper()) or {}
+        kat = self.z.kategorie.get(zp.kategoria) or self.z.kategorie.get((zp.kategoria or "").upper()) or {}
+        if (zp.kategoria or "").strip().upper() == "R" and jest_polregio(zp.przewoznik):
+            kat = dict(kat, mowa="Regio")         # R Polregio – „pociąg Regio”, nie „osobowy”
+        return kat
 
     def linia(self, zp: Zapowiedz) -> str:
         """Symbol linii zamiast kategorii: S9, R31, RE12, RL… → „pociąg S9”. Pusty, gdy to zwykła kategoria."""
@@ -1140,6 +1149,7 @@ def lista_fragmentow(zasoby: Zasoby, stacje=(), max_tor=60, max_peron=15, max_op
             dodaj("pociąg i kategorie", k)
         dodaj("pociąg i kategorie", (kat.get("przed", "") + " pociąg").strip())
         dodaj("pociąg i kategorie", kat.get("mowa"))
+    dodaj("pociąg i kategorie", "pociąg Regio" if scal else "Regio")      # R Polregio
     for k, p in zasoby.przewoznicy.items():
         if not k.startswith("_"):
             dodaj("przewoźnicy", p)
