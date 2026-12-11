@@ -700,7 +700,7 @@ class Budowniczy:
     def kat(self, zp):
         kat = self.z.kategorie.get(zp.kategoria) or self.z.kategorie.get((zp.kategoria or "").upper()) or {}
         if (zp.kategoria or "").strip().upper() == "R" and jest_polregio(zp.przewoznik):
-            kat = dict(kat, mowa="Regio")         # R Polregio – „pociąg Regio”, nie „osobowy”
+            kat = dict(kat, mowa="Regio", regionalny=False)   # R Polregio – „pociąg Regio”, bez przewoźnika
         return kat
 
     def linia(self, zp: Zapowiedz) -> str:
