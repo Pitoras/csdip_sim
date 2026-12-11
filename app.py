@@ -21,6 +21,7 @@ import tts as T
 from wersja import WERSJA
 
 TYTUL = "CSDIP Sim"
+GITHUB = "https://github.com/Pitoras/csdip_sim"
 AUTOR = "Piotr Lenartowicz – Pitoras"
 
 GRUPY = [
@@ -338,6 +339,10 @@ class App(tk.Tk):
         ttk.Label(w, text=f"Autor: {AUTOR}", font=("Segoe UI", 10, "bold")).pack(padx=20, pady=(10, 2))
         ttk.Label(w, text="Kod otwarty. Nie usuwaj danych autora, nie sprzedawaj.\n"
                           "Program niezwiązany z PKP PLK S.A.", justify="center").pack(padx=20)
+        link = tk.Label(w, text=GITHUB, fg="#1a5fb4", cursor="hand2", font=("Segoe UI", 10, "underline"))
+        link.pack(padx=20, pady=(6, 0))
+        link.bind("<Button-1>", lambda e: webbrowser.open(GITHUB))
+        ttk.Label(w, text="nowe wersje, kod źródłowy i paczki nagrań", foreground="#555").pack(padx=20)
         txt = tk.Text(w, width=74, height=16, wrap="word", font=("Consolas", 9))
         try:
             txt.insert("1.0", (E.ZASOBY / "LICENSE").read_text(encoding="utf-8"))

@@ -3,6 +3,11 @@
 Numeracja: MAJOR.MINOR.PATCH – MINOR to nowe funkcje, PATCH to same poprawki.
 Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy program) i `_kod.zip` (kod źródłowy).
 
+## Niewydane
+
+### Nowe
+- Okno „O programie”: klikalny link do strony projektu na GitHubie (nowe wersje, kod, paczki nagrań).
+
 ## 1.2.0 – 2026-12-10
 
 ### Hotfix (10.12.2026, wieczór)
