@@ -6,6 +6,8 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ## Niewydane
 
 ### Nowe
+- Nowy silnik mowy **Piper** (testowo): lokalny neuronowy TTS offline z własnymi modelami – pary plików
+  `NAZWA.onnx` + `NAZWA.onnx.json` w `dane/piper`; wybór modelu przez „Wykryj głosy”, tempo jak w SAPI.
 - Zapowiedzi: pociąg kategorii R przewoźnika PolRegio (Przewozy Regionalne, PR) zapowiadany jako „pociąg Regio” (bez nazwy przewoźnika) zamiast „pociąg osobowy”; generator fraz tworzy też „pociąg Regio”.
 - Okno „O programie”: klikalny link do strony projektu na GitHubie (nowe wersje, kod, paczki nagrań).
 

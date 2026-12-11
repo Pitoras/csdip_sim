@@ -393,6 +393,72 @@ class SilnikElevenLabs(Silnik):
         return out
 
 
+PIPER = os.path.join(E.DANE, "piper")       # modele głosów Piper: *.onnx + *.onnx.json
+_piper_cache = {}
+
+
+def modele_piper():
+    """Modele w dane/piper (nazwa pliku bez .onnx)."""
+    try:
+        return sorted(n[:-5] for n in os.listdir(PIPER) if n.lower().endswith(".onnx"))
+    except OSError:
+        return []
+
+
+class SilnikPiper(Silnik):
+    """Lokalny neuronowy TTS Piper (VITS/ONNX) – własne modele w dane/piper, offline, bez kluczy.
+    Model to para plików: NAZWA.onnx i NAZWA.onnx.json (konfiguracja z tej samej sesji treningu)."""
+    id = "piper"
+
+    def glosy(self):
+        return modele_piper()
+
+    def nazwa_glosu(self):
+        g = (self.glos or "").split("|")[0]
+        return g or (modele_piper() or ["brak modelu"])[0]
+
+    def _model(self):
+        nazwa = self.nazwa_glosu()
+        p = nazwa if nazwa.lower().endswith(".onnx") and os.path.isabs(nazwa) else os.path.join(PIPER, nazwa + ".onnx")
+        if not os.path.exists(p):
+            raise BladTTS(f"brak modelu Piper „{nazwa}” – wrzuć NAZWA.onnx i NAZWA.onnx.json do {PIPER}")
+        j = p + ".json"
+        if not os.path.exists(j):                       # np. „ba939158-NAZWA.onnx.json” po pobraniu
+            kand = [os.path.join(PIPER, n) for n in os.listdir(PIPER)
+                    if n.lower().endswith(".onnx.json") and n.endswith(os.path.basename(p) + ".json")]
+            if not kand:
+                raise BladTTS(f"brak pliku konfiguracji {os.path.basename(j)} obok modelu")
+            j = kand[0]
+        if p not in _piper_cache:
+            try:
+                try:
+                    from piper_tts import PiperVoice
+                except ImportError:
+                    from piper import PiperVoice
+            except ImportError:
+                raise BladTTS("brak biblioteki Piper (pip install piper-tts)")
+            _piper_cache[p] = PiperVoice.load(p, config_path=j)
+        return _piper_cache[p]
+
+    def syntezuj(self, teksty):
+        v = self._model()
+        try:
+            from piper_tts import SynthesisConfig
+        except ImportError:
+            from piper import SynthesisConfig
+        tempo = int(self.cfg.get("tempo", 0) or 0)           # -10…+10 jak w SAPI: + szybciej
+        ls = max(0.5, min(2.0, (v.config.length_scale or 1.0) * (1 - 0.04 * tempo)))
+        out = []
+        for t in teksty:
+            kaw, sr = [], 22050
+            for ch in v.synthesize(t, SynthesisConfig(length_scale=ls)):
+                kaw.append(ch.audio_float_array)
+                sr = ch.sample_rate
+            a = np.concatenate(kaw).astype(np.float32) if kaw else np.zeros(1, np.float32)
+            out.append(A.przepróbkuj(a, sr))
+        return out
+
+
 class SilnikTest(Silnik):
     """Piski zamiast mowy: ~1 pisk na sylabę. Tylko do testów."""
     id = "test"
@@ -416,13 +482,14 @@ class SilnikTest(Silnik):
 
 
 SILNIKI = {"sapi": SilnikSAPI, "sapi32": SilnikSAPI32, "polly": SilnikPolly, "edge": SilnikEdge,
-           "eleven": SilnikElevenLabs, "test": SilnikTest}
+           "eleven": SilnikElevenLabs, "piper": SilnikPiper, "test": SilnikTest}
 OPISY = {
     "sapi": "Głosy zainstalowane w Windows (SAPI)",
     "sapi32": "Głosy zainstalowane w Windows – 32-bit (SAPI)",
     "polly": "Amazon Polly – Ewa (to jest IVONA)",
     "edge": "Edge TTS online (Zofia/Marek)",
     "eleven": "ElevenLabs – Franek (online, płatne kredytami)",
+    "piper": "Piper – własny model offline (dane/piper)",
     "test": "Test – piski",
 }
 
