@@ -3,50 +3,52 @@
 Numeracja: MAJOR.MINOR.PATCH – MINOR to nowe funkcje, PATCH to same poprawki.
 Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy program) i `_kod.zip` (kod źródłowy).
 
-## 1.5.0 – w przygotowaniu
+## 1.5.0 – 2026-12-12
+
+Duża wersja: **własny głos CSDIP** (neuronowy TTS offline) i **własny rozkład jazdy** do tablic i zapowiedzi.
 
 ### Nowe
-- Na żywo: **filtr kategorii** – „Ukryj zaznaczone” albo „Pokaż tylko zaznaczone” (kategorie i przewoźnicy
-  z rozkładu stacji, np. bez SKM albo tylko SKM). Odfiltrowane pociągi nie trafiają na tablice ani do
-  automatu zapowiedzi; na liście zostają wyszarzone z dopiskiem „(filtr)”, więc ręcznie dalej można je
-  zapowiedzieć. Ustawienie jest zapamiętywane.
-- **Własny rozkład jazdy (dane lokalne)**: okno główne ma teraz zakładki „Zapowiedzi” i **„Tablice”**.
-  W „Tablicach” wpisujesz pociągi (przyjazd/odjazd, kategoria, numer, nazwa, przewoźnik, relacja, przez,
-  peron, tor, opóźnienie, odwołanie) – na tej podstawie działają tablice odjazdów, przyjazdów,
-  krawędziowe i szachownica. Cykl dobowy: rozkład powtarza się codziennie i tablice same przechodzą
-  przez północ. Zapis/odczyt do osobnego pliku (JSON), roboczy rozkład zapisuje się sam. AUTOMAT
-  zapowiedzi na danych lokalnych, kolumna „Propozycja”, ręczne zapowiedzi dla zaznaczonego pociągu
-  (▶ wygłoś teraz, ▶… wygłoś jako) i przeniesienie do formularza. Przyciski z ikonkami i podpowiedziami.
-  Nazwa stacji obowiązuje po Enter / wyjściu z pola (szachownica nie reaguje na każdą literę).
-- Tablice z menu głównego („Tablice”) korzystają z własnego rozkładu; tablice na danych z API otwiera
-  się przyciskiem „🖥 Tablice” w oknie „Na żywo”.
-- **Własny głos CSDIP**: nowy silnik mowy **Piper** – lokalny neuronowy TTS offline, bez kluczy i internetu.
-  Model `pl_PL-plk-medium` (wersja finalna) jest dołączony do programu (folder `piper` obok exe); własne modele – pary
-  `NAZWA.onnx` + `NAZWA.onnx.json` – można dorzucać do `dane/piper`. Wybór modelu przez „Wykryj głosy”,
-  tempo jak w SAPI.
-- Ustawienia → Synteza mowy: ramka z zalecaną konfiguracją i przyciskiem „Ustaw zalecane” (Piper, tryb
-  modułów, szukanie gotowych nagrań, własny folder nagrań CSDIP).
-- Zapowiedzi: pociąg kategorii R przewoźnika PolRegio (Przewozy Regionalne, PR) zapowiadany jako „pociąg Regio” (bez nazwy przewoźnika) zamiast „pociąg osobowy”; generator fraz tworzy też „pociąg Regio”.
-- Okno „O programie”: klikalny link do strony projektu na GitHubie (nowe wersje, kod, paczki nagrań).
+- **Głos CSDIP – silnik mowy Piper**: lokalny neuronowy TTS, działa offline, bez kluczy i internetu.
+  Model `pl_PL-plk-medium` jest dołączony do programu (folder `piper` obok exe). Własne modele – pary
+  `NAZWA.onnx` + `NAZWA.onnx.json` – można dorzucać do `dane/piper` i wybierać przez „Wykryj głosy”;
+  tempo ustawia się jak w SAPI.
+- Ustawienia → Synteza mowy: ramka z **zalecaną konfiguracją** i przyciskiem „Ustaw zalecane”
+  (Piper, tryb modułów, szukanie gotowych nagrań, własny folder nagrań `CSDIP`).
+- **Własny rozkład jazdy (dane lokalne)** – okno główne ma zakładki „Zapowiedzi” i „Tablice”:
+  - wpisujesz pociągi (przyjazd/odjazd, kategoria, numer, nazwa, przewoźnik, relacja, przez, peron, tor,
+    opóźnienie, odwołanie) – na tej podstawie działają tablice odjazdów, przyjazdów, krawędziowe
+    i szachownica,
+  - cykl dobowy: rozkład powtarza się codziennie, tablice same przechodzą przez północ,
+  - zapis i odczyt z osobnego pliku (JSON), roboczy rozkład zapisuje się sam,
+  - AUTOMAT zapowiedzi na danych lokalnych, kolumna „Propozycja”, ręczne zapowiedzi dla zaznaczonego
+    pociągu (▶ wygłoś teraz, ▶… wygłoś jako) i przeniesienie do formularza,
+  - przyciski z ikonkami i podpowiedziami.
+- Na żywo: **filtr kategorii** – „Ukryj zaznaczone” albo „Pokaż tylko zaznaczone” (kategorie
+  i przewoźnicy z rozkładu stacji, np. bez SKM albo tylko SKM). Odfiltrowane pociągi nie trafiają na
+  tablice ani do automatu; na liście zostają wyszarzone, więc ręcznie dalej można je zapowiedzieć.
+- Zapowiedzi: pociąg R przewoźnika PolRegio zapowiadany jako „pociąg Regio” (bez nazwy przewoźnika).
+- Okno „O programie”: link do strony projektu na GitHubie.
 
 ### Zmiany
-- Słownik wymowy pod głos Piper: PKM, Intercity/InterCity → „Intersiti”, EuroCity → „Eurositi”, Express →
-  „Ekspres”; nowe wpisy domyślne dochodzą też do istniejących `wymowa.json` (własne zostają).
-- Domyślna konfiguracja (pierwsze uruchomienie, bez `konfiguracja.json`): silnik Piper z głosem CSDIP,
-  tryb modułów, szukanie gotowych nagrań, własny folder nagrań `CSDIP`. Istniejące ustawienia bez zmian.
-- Wydanie: paczka `_exe.zip` zawiera folder `piper` z modelem głosu CSDIP.
+- Tablice z menu głównego korzystają z własnego rozkładu; tablice na danych z API otwiera się
+  przyciskiem „🖥 Tablice” w oknie „Na żywo”.
+- Domyślna konfiguracja (pierwsze uruchomienie): silnik Piper z głosem CSDIP, tryb modułów, szukanie
+  gotowych nagrań, własny folder nagrań `CSDIP`. Istniejące ustawienia bez zmian.
+- Słownik wymowy pod głos Piper: PKM, Intercity/InterCity → „Intersiti”, EuroCity → „Eurositi”,
+  Express → „Ekspres”; nowe wpisy domyślne dochodzą też do istniejących `wymowa.json` (własne zostają).
+- Paczka `_exe.zip` zawiera folder `piper` z modelem głosu CSDIP.
 
 ### Poprawki
-- Program wyłączał się po kilku godzinach pracy: pamięć podręczna obrazków klapek (tablice klapkowe,
-  także w szachownicy) rosła bez końca – każda nowa stacja, godzina, opóźnienie dokładały obrazy Tk.
-  Teraz jest ograniczona (najdawniej używane wypadają), wyświetlane obrazy trzyma sama klapka.
-- Diagnostyka awarii: twarde awarie (biblioteki C, Tk, audio) zapisują stosy wszystkich wątków do
-  `dane/dziennik/awaria.txt`, nieobsłużone wyjątki (też w wątkach i zdarzeniach okna) – do `bledy.txt`;
-  co 10 min w dzienniku linia „ZASOBY” (pamięć, wątki, obrazy Tk, elementy płócien, kolejki). Błąd
-  w jednym zadaniu z wątku nie zatrzymuje już przekazywania kolejnych do okna.
-- Gong z pliku spoza folderu programu był zastępowany wbudowanym: ścieżka jest teraz rozwijana
-  (cudzysłowy, %USERPROFILE%, ~, ścieżki względne liczone od folderu programu, nie od bieżącego katalogu),
-  plik może być też MP3/FLAC/OGG, a powód, dla którego gra wbudowany gong, trafia do dziennika.
+- **Program wyłączał się po kilku godzinach pracy**: pamięć obrazków tablic klapkowych (także
+  w szachownicy) rosła bez końca. Teraz jest ograniczona, a wyświetlane obrazy trzyma sama klapka.
+- Diagnostyka awarii: twarde awarie zapisują stosy wątków do `dane/dziennik/awaria.txt`, nieobsłużone
+  błędy – do `bledy.txt`, co 10 min w dzienniku linia „ZASOBY” (pamięć, wątki, obrazy, kolejki).
+  Błąd w jednym zadaniu z wątku nie zatrzymuje już kolejnych.
+- Gong z pliku spoza folderu programu był zastępowany wbudowanym – ścieżka jest teraz poprawnie
+  rozwijana (cudzysłowy, %USERPROFILE%, ścieżki względne od folderu programu), gong może być też
+  MP3/FLAC/OGG, a powód użycia wbudowanego trafia do dziennika.
+- Szachownica nie proponuje już generowania układu przy każdej wpisywanej literze nazwy stacji
+  (nazwa obowiązuje po Enter / wyjściu z pola).
 
 ## 1.2.0 – 2026-12-10
 
