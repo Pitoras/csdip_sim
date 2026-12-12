@@ -17,7 +17,7 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Tablice z menu głównego („Tablice”) korzystają z własnego rozkładu; tablice na danych z API otwiera
   się przyciskiem „🖥 Tablice” w oknie „Na żywo”.
 - **Własny głos CSDIP**: nowy silnik mowy **Piper** – lokalny neuronowy TTS offline, bez kluczy i internetu.
-  Model `pl_PL-plk-medium` jest dołączony do programu (folder `piper` obok exe); własne modele – pary
+  Model `pl_PL-plk-medium` (wersja finalna) jest dołączony do programu (folder `piper` obok exe); własne modele – pary
   `NAZWA.onnx` + `NAZWA.onnx.json` – można dorzucać do `dane/piper`. Wybór modelu przez „Wykryj głosy”,
   tempo jak w SAPI.
 - Ustawienia → Synteza mowy: ramka z zalecaną konfiguracją i przyciskiem „Ustaw zalecane” (Piper, tryb
