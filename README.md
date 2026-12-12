@@ -2,7 +2,7 @@
 
 Autor: **Piotr Lenartowicz – Pitoras**. Kod otwarty na licencji z pliku [`LICENSE`](LICENSE): można używać, zmieniać i rozpowszechniać za darmo, pod warunkiem że nie usuwa się danych autora i nie sprzedaje programu. Projekt hobbystyczny, niezwiązany z PKP PLK S.A.
 
-Program do zapowiedzi megafonowych na polskich stacjach. Wzory komunikatów i zasady ich wygłaszania są zgodne z **„Wytycznymi w sprawie informacji głosowej Ipi-9”** (PKP PLK, zał. nr 5 do uchwały 761/2019, załącznik nr 1). Dane o pociągach pochodzą z Otwartych Danych Kolejowych PKP PLK, a mówi syntezator (IVONA Ewa, Amazon Polly albo Edge).
+Program do zapowiedzi megafonowych na polskich stacjach. Wzory komunikatów i zasady ich wygłaszania są zgodne z **„Wytycznymi w sprawie informacji głosowej Ipi-9”** (PKP PLK, zał. nr 5 do uchwały 761/2019, załącznik nr 1). Dane o pociągach pochodzą z Otwartych Danych Kolejowych PKP PLK, a mówi **własny głos CSDIP** – neuronowy syntezator Piper dołączony do programu, działający offline – albo inny syntezator do wyboru (IVONA Ewa przez Amazon Polly lub SAPI, Edge, ElevenLabs).
 
 ## Pliki
 
@@ -24,7 +24,8 @@ Program do zapowiedzi megafonowych na polskich stacjach. Wzory komunikatów i za
 ## Uruchomienie
 
 1. Python 3.10+ (Windows: zwykły instalator z python.org, ma tkinter).
-2. `pip install -r requirements.txt` (boto3, edge-tts i miniaudio są potrzebne tylko do tych silników).
+2. `pip install -r requirements.txt` (piper-tts to głos CSDIP; boto3, edge-tts i miniaudio są potrzebne tylko do tych silników).
+   Model głosu CSDIP jest w repozytorium, w folderze `piper/`.
 3. Odpal `CSDIP Sim.pyw`.
 
 Przy pierwszym starcie powstaje folder `dane/` ze wszystkimi plikami do edycji.
@@ -37,7 +38,8 @@ Układ jest taki sam jak w wersji DB:
 - **Po prawej** jest pociąg: kategoria, przewoźnik, nazwa, stacja początkowa i docelowa, stacje „przez”.
 - **Na dole** jest podgląd tekstu i lista fragmentów do syntezy. Czerwone fragmenty trzeba jeszcze wygenerować, zielone są w pamięci, niebieskie to własne nagrania. Dwuklik odtwarza fragment.
 - **Menu Plik:** wczytywanie i zapisywanie zapowiedzi, zapis do WAV, Biblioteka nagrań, Ustawienia.
-- **Menu Na żywo** otwiera tablicę z API i automat.
+- **Zakładka Tablice:** własny rozkład jazdy (dane lokalne) – tablice, szachownica i AUTOMAT zapowiedzi bez API.
+- **Menu Na żywo** otwiera tablicę z API, automat i filtr kategorii (np. bez SKM albo tylko SKM).
 
 ## Klucz API PLK (darmowy)
 
@@ -67,18 +69,34 @@ Dalej obowiązują te zasady:
 - **Jeden peron albo tor (§3 ust. 19 pkt 4):** program mówi „wjedzie na stację”, „stoi przy peronie”, „odjedzie ze stacji”.
 - **Typy postojów (§3 ust. 27–28):** pociągi z postojem tylko dla wysiadających i tylko dla wsiadających poznaje po nazwie typu postoju z API. Typy z rozkładu zapisują się w dzienniku.
 
-## Głos: IVONA Ewa
+## Głos CSDIP (Piper) – zalecany
+
+Od wersji 1.5.0 program ma **własny głos zapowiedzi – CSDIP**. To neuronowy model syntezy mowy
+(Piper, `pl_PL-plk-medium`) przygotowany pod zapowiedzi stacyjne:
+
+- działa **lokalnie i offline** – bez kont, kluczy API, internetu i opłat,
+- jest **dołączony do programu** (folder `piper` obok exe / w repozytorium) i włączony domyślnie przy pierwszym uruchomieniu,
+- słownik wymowy (`dane/wymowa.json`) ma wpisy dobrane pod ten głos (np. PKM, Intersiti, Eurositi).
+
+**Zalecana konfiguracja** (Ustawienia → Synteza mowy → „Ustaw zalecane”): silnik Piper, tryb modułów,
+„Przed syntezą szukaj gotowych nagrań”, własny folder nagrań `CSDIP`. Dzięki temu gotowe nagrania
+(np. z [paczek zapowiedzi](#gotowe-paczki-zapowiedzi-stacyjnych)) mają pierwszeństwo, a Piper dogrywa tylko brakujące fragmenty.
+
+Własne modele Piper – pary `NAZWA.onnx` + `NAZWA.onnx.json` – wrzuca się do `dane/piper`
+i wybiera przyciskiem „Wykryj głosy”. Ze źródeł potrzebny jest pakiet `piper-tts`.
+
+## Inne silniki mowy (IVONA Ewa i spółka)
 
 Ewa z dworców to głos IVONA. Amazon kupił IVONĘ i ten sam głos udostępnia dziś w Amazon Polly jako „Ewa” (silnik standard).
 
 | Silnik | Co trzeba mieć |
 |---|---|
+| **Piper – głos CSDIP (zalecany)** | Nic – model jest w zestawie. Opis wyżej. |
 | **Amazon Polly – Ewa** | **To jest właściwa IVONA Ewa.** Potrzebne konto AWS i klucz IAM z `polly:SynthesizeSpeech`, silnik `standard`. |
 | **Głosy Windows (SAPI)** | Tylko to, co masz zainstalowane w systemie. Zwykle są to głosy Microsoftu (Paulina), a **nie** Ewa. IVONA pojawi się tu tylko wtedy, gdy masz zainstalowany głos IVONA 2 Ewa (SAPI5). |
 | **Głosy Windows 32-bit** | To samo, ale przez 32-bitowy PowerShell, bo starsze instalki IVONA rejestrują się tylko dla 32 bitów. |
 | **Edge TTS** | Darmowy, online (Zofia/Marek). |
 | **ElevenLabs – Franek** | Klucz API ElevenLabs (Ustawienia albo `dane/elevenlabs_klucz.txt`, albo zmienna `ELEVEN_API_KEY`). „Wykryj głosy” pobiera głosy z konta i sam wybiera Franka. Model, stabilność, podobieństwo, styl i seed ustawisz w Ustawieniach. Każdy tekst idzie do API raz, potem leci z cache; zmiana modelu lub ustawień głosu generuje fragmenty od nowa. |
-| **Piper – głos CSDIP (zalecany)** | Lokalny neuronowy TTS, offline i bez kluczy. Model `pl_PL-plk-medium` jest dołączony (folder `piper` obok programu); własne modele – pary `NAZWA.onnx` + `NAZWA.onnx.json` – do `dane/piper`. Ze źródeł: `pip install piper-tts`. Zalecana konfiguracja: Piper, tryb modułów, „Przed syntezą szukaj gotowych nagrań”, własny folder nagrań `CSDIP` (przycisk „Ustaw zalecane” w Ustawieniach). |
 | **Test – piski** | Do sprawdzania programu bez syntezatora. |
 
 Tryby syntezy:
@@ -151,8 +169,8 @@ w oknie „Na żywo” wczytuje jej układ (stacja bez układu – domyślny).
 **W przeglądarce** (menu *Tablice → W przeglądarce*) – te same tablice jako strony z wbudowanego serwera,
 przydatne na innym komputerze w sieci:
 
-Menu **Tablice** (albo „Tablice ▾” w oknie Na żywo) otwiera w przeglądarce jedną z trzech tablic. Dane idą
-z okna „Na żywo”; bez niego tablice pokazują przykładowe pociągi. Dwuklik = pełny ekran (np. na drugim monitorze).
+Menu **Tablice** otwiera tablice z własnego rozkładu (zakładka „Tablice”), a przycisk „🖥 Tablice” w oknie
+Na żywo – tablice z danymi z API. Dwuklik = pełny ekran (np. na drugim monitorze).
 
 | Tablica | Jak działa |
 |---|---|
@@ -170,6 +188,9 @@ Ustawienia → „Tablice dostępne z innych komputerów” pozwala otworzyć ta
 1. Zainstaluj Pythona 3.10+ z python.org (z zaznaczonym „tcl/tk” i „Add python.exe to PATH”).
 2. Uruchom `pakuj_exe.bat` – zainstaluje biblioteki i PyInstaller, zbuduje `dist\CSDIP Sim.exe`.
 3. Exe można przenieść gdziekolwiek; obok siebie tworzy folder `dane\` (ustawienia, nagrania, logotypy).
+
+Gotowa paczka `_exe.zip` z wydania zawiera folder `piper` z głosem CSDIP – trzymaj go obok exe.
+Przy własnym buildzie `pakuj_exe.bat` też kopiuje `piper` do `dist`.
 
 Głos IVONA nie jest wbudowany w exe – program korzysta z głosów zainstalowanych w Windows (SAPI),
 więc IVONA 2 Ewa musi być zainstalowana i aktywowana na danym komputerze.
