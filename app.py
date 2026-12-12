@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from datetime import datetime
 import time
 import traceback
 import webbrowser
@@ -267,12 +268,41 @@ class App(tk.Tk):
         self.ui_q.put(fn)
 
     def _pompa(self):
+        # błąd w jednym zadaniu nie może zatrzymać pompy (wtedy nic z wątków już by nie docierało do okna)
         try:
-            while True:
-                self.ui_q.get_nowait()()
+            for _ in range(500):
+                fn = self.ui_q.get_nowait()
+                try:
+                    fn()
+                except Exception:
+                    zglos_wyjatek("zadanie UI")
         except queue.Empty:
             pass
         self.after(100, self._pompa)
+
+    def report_callback_exception(self, exc, val, tb):
+        """Wyjątek w obsłudze zdarzenia Tk – do dziennika (zamiast cichego wypisania na niewidoczną konsolę)."""
+        zglos_wyjatek("Tk", (exc, val, tb))
+
+    def _monitor_zasobow(self):
+        """Co 10 min stan zasobów do dziennika – do szukania wycieków przy wielogodzinnej pracy."""
+        try:
+            import live
+            obr = len(self.tk.call("image", "names"))
+            itemy, widg = 0, 0
+            stos = [self]
+            while stos:
+                w = stos.pop()
+                widg += 1
+                if w.winfo_class() == "Canvas":
+                    itemy += len(w.find_all())
+                stos.extend(w.winfo_children())
+            live.dziennik(f"ZASOBY pamięć {pamiec_mb()} MB · wątki {threading.active_count()} · okna/widżety {widg}"
+                          f" · obrazy Tk {obr} · elementy płócien {itemy} · kolejka UI {self.ui_q.qsize()}"
+                          f" · kolejka głośnika {self.glosnik.q.qsize()}")
+        except Exception:
+            zglos_wyjatek("monitor zasobów")
+        self.after(600_000, self._monitor_zasobow)
 
     def status(self, s):
         self.status_v.set(s)
@@ -1394,8 +1424,79 @@ class Ustawienia(tk.Toplevel):
         self.app.glosnik.dodaj("test głosu", lambda: self.app.audio(zp, True))
 
 
+def pamiec_mb():
+    """Pamięć procesu (Windows: working set, inne: maks. RSS) w MB."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            class PMC(ctypes.Structure):
+                _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                            ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                            ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
+                            ("PeakPagefileUsage", ctypes.c_size_t)]
+            c = PMC()
+            c.cb = ctypes.sizeof(c)
+            ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c),
+                                                     c.cb)
+            return c.WorkingSetSize // 1048576
+        import resource
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+    except Exception:
+        return -1
+
+
+def zglos_wyjatek(skad, info=None):
+    """Pełny ślad wyjątku do dziennika i dane/dziennik/bledy.txt."""
+    import traceback
+    info = info or sys.exc_info()
+    slad = "".join(traceback.format_exception(*info))
+    print(slad, file=sys.stderr)
+    try:
+        import live
+        live.dziennik(f"BŁĄD ({skad}): {info[1]}")
+        os.makedirs(live.DZIENNIK, exist_ok=True)
+        with open(os.path.join(live.DZIENNIK, "bledy.txt"), "a", encoding="utf-8") as f:
+            f.write(f"\n===== {datetime.now():%Y-%m-%d %H:%M:%S} – {skad}\n{slad}")
+    except Exception:
+        pass
+
+
+def wlacz_diagnostyke():
+    """Twarde awarie (np. błąd w bibliotece C, Tk, audio) – zrzut stosów wszystkich wątków do
+    dane/dziennik/awaria.txt (faulthandler); nieobsłużone wyjątki w wątkach i głównym – do bledy.txt."""
+    import faulthandler
+    import live
+    try:
+        os.makedirs(live.DZIENNIK, exist_ok=True)
+        f = open(os.path.join(live.DZIENNIK, "awaria.txt"), "a", encoding="utf-8")
+        f.write(f"\n===== start {datetime.now():%Y-%m-%d %H:%M:%S}, wersja {WERSJA}\n")
+        f.flush()
+        faulthandler.enable(f, all_threads=True)
+        wlacz_diagnostyke.plik = f                    # nie zamykać – faulthandler pisze do niego przy awarii
+    except Exception:
+        pass
+    sys.excepthook = lambda *e: zglos_wyjatek("wątek główny", e)
+    threading.excepthook = lambda a: zglos_wyjatek(f"wątek {a.thread.name if a.thread else '?'}",
+                                                  (a.exc_type, a.exc_value, a.exc_traceback))
+
+
 def main():
-    App().mainloop()
+    wlacz_diagnostyke()
+    import live
+    live.dziennik(f"START CSDIP Sim {WERSJA}")
+    try:
+        a = App()
+        a.after(60_000, a._monitor_zasobow)
+        a.mainloop()
+    except Exception:
+        zglos_wyjatek("main")
+        raise
+    finally:
+        live.dziennik("KONIEC programu (mainloop zakończony)")
 
 
 if __name__ == "__main__":

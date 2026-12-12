@@ -898,10 +898,15 @@ def skroc(t, n):
 class Obrazy:
     """Gotowe obrazki klapek (pełne, połówki, zgniecione połówki) jako PhotoImage – z pamięcią podręczną."""
 
+    # granice pamięci podręcznej: przy wielogodzinnej pracy (nowe stacje, godziny, opóźnienia) słowniki
+    # rosły bez końca – tysiące obrazów Tk aż do wysypania programu. Teraz LRU: najdawniej używane wypadają.
+    MAKS_PELNE, MAKS_FOTO = 400, 1200
+
     def __init__(self, tabl):
+        from collections import OrderedDict
         self.tabl = tabl
-        self.pelne = {}
-        self.foto = {}
+        self.pelne = OrderedDict()
+        self.foto = OrderedDict()
 
     def twarz(self, w, h):
         k = ("twarz", w, h)
@@ -1043,10 +1048,9 @@ class Obrazy:
             czerw = wart == "ODWOŁANY" or wart.startswith("OPÓŹNIENIE")
             self.napis_zawiniety(im, wart, (255, 90, 74) if czerw else KOLOR_PRZEZ, WASKA)
         self.linia(im)
-        if len(self.pelne) > 4000:
-            self.pelne.clear()
-            self.foto.clear()
         self.pelne[k] = im
+        while len(self.pelne) > self.MAKS_PELNE:
+            self.pelne.popitem(last=False)
         return im
 
     def czesc(self, rodzaj, wart, w, h, ktora, k=1.0):
@@ -1054,6 +1058,7 @@ class Obrazy:
         klucz = (rodzaj, wart, w, h, ktora, k)
         f = self.foto.get(klucz)
         if f is not None:
+            self.foto.move_to_end(klucz)
             return f
         pel = self.obraz(rodzaj, wart, w, h)
         hh = h // 2
@@ -1063,6 +1068,8 @@ class Obrazy:
             im = Image.blend(im, Image.new("RGB", im.size, (0, 0, 0)), 0.28 if ktora == "g" else 0.15)
         f = ImageTk.PhotoImage(im)
         self.foto[klucz] = f
+        while len(self.foto) > self.MAKS_FOTO:   # wyświetlane trzyma też sama klapka (Klapka._ref)
+            self.foto.popitem(last=False)
         return f
 
 
@@ -1114,15 +1121,18 @@ class Klapka:
         self._stan = stan
         cv = self.cv
         if self.faza == 0:
-            cv.itemconfigure(self.i_g, image=ob.czesc(r, nowa, w, h, "g"))
-            cv.itemconfigure(self.i_d, image=ob.czesc(r, nowa, w, h, "d"))
+            fg, fd = ob.czesc(r, nowa, w, h, "g"), ob.czesc(r, nowa, w, h, "d")
+            self._ref = (fg, fd)                 # obraz na ekranie nie może zniknąć przy czyszczeniu LRU
+            cv.itemconfigure(self.i_g, image=fg)
+            cv.itemconfigure(self.i_d, image=fd)
             cv.itemconfigure(self.i_k, state="hidden")
             return
         _, nowa, stara = stan
         hh = h // 2
         # za klapką: górna połowa nowego znaku, dolna połowa starego
-        cv.itemconfigure(self.i_g, image=ob.czesc(r, nowa, w, h, "g"))
-        cv.itemconfigure(self.i_d, image=ob.czesc(r, stara, w, h, "d"))
+        fg, fd = ob.czesc(r, nowa, w, h, "g"), ob.czesc(r, stara, w, h, "d")
+        cv.itemconfigure(self.i_g, image=fg)
+        cv.itemconfigure(self.i_d, image=fd)
         ktora, k = self.KLATKI[self.faza]
         if ktora == "g":                         # górna połówka starego opada
             f = ob.czesc(r, stara, w, h, "g", k)
@@ -1130,6 +1140,7 @@ class Klapka:
         else:                                    # dolna połówka nowego się rozkłada
             f = ob.czesc(r, nowa, w, h, "d", k)
             cv.coords(self.i_k, self.x, self.y + hh)
+        self._ref = (fg, fd, f)
         cv.itemconfigure(self.i_k, image=f, state="normal")
         cv.tag_raise(self.i_k)
 

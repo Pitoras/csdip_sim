@@ -33,6 +33,13 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Wydanie: paczka `_exe.zip` zawiera folder `piper` z modelem głosu CSDIP.
 
 ### Poprawki
+- Program wyłączał się po kilku godzinach pracy: pamięć podręczna obrazków klapek (tablice klapkowe,
+  także w szachownicy) rosła bez końca – każda nowa stacja, godzina, opóźnienie dokładały obrazy Tk.
+  Teraz jest ograniczona (najdawniej używane wypadają), wyświetlane obrazy trzyma sama klapka.
+- Diagnostyka awarii: twarde awarie (biblioteki C, Tk, audio) zapisują stosy wszystkich wątków do
+  `dane/dziennik/awaria.txt`, nieobsłużone wyjątki (też w wątkach i zdarzeniach okna) – do `bledy.txt`;
+  co 10 min w dzienniku linia „ZASOBY” (pamięć, wątki, obrazy Tk, elementy płócien, kolejki). Błąd
+  w jednym zadaniu z wątku nie zatrzymuje już przekazywania kolejnych do okna.
 - Gong z pliku spoza folderu programu był zastępowany wbudowanym: ścieżka jest teraz rozwijana
   (cudzysłowy, %USERPROFILE%, ~, ścieżki względne liczone od folderu programu, nie od bieżącego katalogu),
   plik może być też MP3/FLAC/OGG, a powód, dla którego gra wbudowany gong, trafia do dziennika.
