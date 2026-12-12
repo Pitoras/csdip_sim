@@ -449,6 +449,8 @@ DOMYSLNA_KONFIG = {
     "eleven_seed": "513",
     "tryb": "moduly",              # zdania | moduly (domyślnie moduły – składanie z gotowych nagrań)
     "dziennik": True,              # dane/dziennik/RRRR-MM-DD.txt – diagnostyka API, tablic i zapowiedzi
+    "filtr_kat_tryb": "brak",      # Na żywo: brak | wyklucz | tylko – filtr kategorii / przewoźników
+    "filtr_kat": [],
     "folder_nagran": "CSDIP",      # własny folder nagrań (podfolder dane/nagrania) – sprawdzany przed silnikiem
     "nagrania_wszedzie": True,     # szukaj nagrania frazy w całym dane/nagrania, nie tylko w folderze głosu
     "moduly_scalaj": True,         # moduły: stały tekst + drobne zmienne w jedną frazę (mniej plików i wywołań)

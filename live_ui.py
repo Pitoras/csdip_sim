@@ -69,6 +69,11 @@ class OknoNaZywo(tk.Toplevel):
         self.odsw_v = tk.BooleanVar(value=True)
         ttk.Checkbutton(info, text="odświeżaj opóźnienia automatycznie", variable=self.odsw_v).pack(anchor="w")
         ttk.Button(info, text="Zapisz odpowiedź API…", command=self.zapisz_odpowiedz).pack(anchor="w", pady=(4, 0))
+        # filtr kategorii: ukryte pociągi nie trafiają na tablice ani do automatu (na liście – szare)
+        self.mb_filtr = ttk.Menubutton(info, text=self._opis_filtra())
+        self.m_filtr = tk.Menu(self.mb_filtr, tearoff=0, postcommand=self._menu_filtra)
+        self.mb_filtr["menu"] = self.m_filtr
+        self.mb_filtr.pack(anchor="w", pady=(4, 0))
 
         # --- tablica
         kol = ("przyj", "odj", "rzecz", "pociag", "relacja", "peron", "opozn", "status", "propozycja")
@@ -88,6 +93,7 @@ class OknoNaZywo(tk.Toplevel):
         self.tv.tag_configure("op2", foreground="#c00000")
         self.tv.tag_configure("odw", foreground="#c00000", background="#fbe9e9")
         self.tv.tag_configure("skr", foreground="#1050b0")
+        self.tv.tag_configure("ukryty", foreground="#9a9a9a")
         # wiersz pociągu, którego zapowiedź właśnie leci (tag skonfigurowany jako ostatni – ma pierwszeństwo)
         import tkinter.font as tkfont
         self._f_mowi = tkfont.nametofont("TkDefaultFont").copy()
@@ -192,6 +198,7 @@ class OknoNaZywo(tk.Toplevel):
             return
         k = self._zapisz_klucz()
         self.tablica = L.Tablica(k, sid, log=lambda m: self.app.ui(lambda: self.log(m)))
+        self.tablica.filtr_cfg = self.z.cfg
         self.planer = L.Planer(self.z.cfg)
         self.app.tablica_aktywna = self.tablica          # dla tablic odjazdów
         self.stacja_v.set(self.z.cfg.get("stacja_nazwa") or str(sid))
@@ -252,7 +259,7 @@ class OknoNaZywo(tk.Toplevel):
         # także pociągi, które już stoją na stacji (przyjechały wcześniej, a odjazd mają przed sobą) –
         # tablica odjazdów je pokazuje, więc lista też musi
         for p in t.okno(teraz - timedelta(hours=6),
-                        teraz + timedelta(minutes=int(self.z.cfg.get("horyzont_min", 120) or 120))):
+                        teraz + timedelta(minutes=int(self.z.cfg.get("horyzont_min", 120) or 120)), wszystkie=True):
             if p.techniczny:
                 continue
             ostatni = p.rzecz_odj() or p.rzecz_przyj() or p.czas_ref
@@ -317,6 +324,8 @@ class OknoNaZywo(tk.Toplevel):
             iid = "|".join(map(str, p.klucz))
             self._wiersze[iid] = p
             self._prop[iid] = prop
+            if not t.widoczny(p):                    # odfiltrowana kategoria – tylko na liście, wyszarzona
+                tag, stat = "ukryty", "(filtr) " + stat
             tagi = (tag, "mowi") if p.klucz == getattr(self.app, "mowi_klucz", None) else (tag,)
             self.tv.insert("", "end", iid=iid, tags=tagi, values=(
                 f"{p.przyj:%H:%M}" if p.przyj and p.rola != "poczatkowa" else "",
@@ -327,6 +336,49 @@ class OknoNaZywo(tk.Toplevel):
         if sel and sel[0] in self._wiersze:
             self.tv.selection_set(sel[0])
         self._ost_tabela = teraz
+
+    # --- filtr kategorii
+    def _opis_filtra(self):
+        tryb = self.z.cfg.get("filtr_kat_tryb", "brak")
+        wyb = self.z.cfg.get("filtr_kat") or []
+        if tryb == "brak" or not wyb:
+            return "Filtr kategorii: wszystkie ▾"
+        return ("Bez: " if tryb == "wyklucz" else "Tylko: ") + ", ".join(wyb) + " ▾"
+
+    def _menu_filtra(self):
+        m, cfg = self.m_filtr, self.z.cfg
+        m.delete(0, "end")
+        self._v_tryb = tk.StringVar(value=cfg.get("filtr_kat_tryb", "brak"))
+        for k, n in (("brak", "Wszystkie pociągi"), ("wyklucz", "Ukryj zaznaczone"), ("tylko", "Pokaż tylko zaznaczone")):
+            m.add_radiobutton(label=n, value=k, variable=self._v_tryb, command=self._zmien_filtr)
+        m.add_separator()
+        t = self.tablica
+        kat = sorted({p.kategoria for p in t.postoje.values() if p.kategoria}) if t else []
+        prz = sorted({p.przewoznik for p in t.postoje.values() if p.przewoznik}) if t else []
+        wyb = {str(x).upper() for x in (cfg.get("filtr_kat") or [])}
+        self._v_kat = {}
+        for grupa, el in (("Kategoria", kat), ("Przewoźnik", prz)):
+            if el:
+                m.add_command(label=grupa, state="disabled")
+            for e in el:
+                v = tk.BooleanVar(value=e.upper() in wyb)
+                self._v_kat[e] = v
+                opis = self.z.przewoznicy.get(e, "") if grupa == "Przewoźnik" else ""
+                m.add_checkbutton(label=f"  {e}" + (f" – {opis}" if opis else ""), variable=v,
+                                  command=self._zmien_filtr)
+        for e in sorted(wyb - {x.upper() for x in self._v_kat}):   # zapisane, a nie ma ich w tym rozkładzie
+            v = tk.BooleanVar(value=True)
+            self._v_kat[e] = v
+            m.add_checkbutton(label=f"  {e} (brak w rozkładzie)", variable=v, command=self._zmien_filtr)
+
+    def _zmien_filtr(self):
+        cfg = self.z.cfg
+        cfg["filtr_kat_tryb"] = self._v_tryb.get()
+        cfg["filtr_kat"] = [k for k, v in self._v_kat.items() if v.get()]
+        self.z.zapisz_cfg()
+        self.mb_filtr.configure(text=self._opis_filtra())
+        self.log("Filtr kategorii: " + self._opis_filtra().rstrip(" ▾"))
+        self.odswiez_tabele() if hasattr(self, "odswiez_tabele") else None
 
     def podswietl_mowiony(self):
         """Lekkie tło i kursywa dla wiersza pociągu, którego zapowiedź jest właśnie wygłaszana."""

@@ -6,6 +6,10 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 ## 1.5.0 – w przygotowaniu
 
 ### Nowe
+- Na żywo: **filtr kategorii** – „Ukryj zaznaczone” albo „Pokaż tylko zaznaczone” (kategorie i przewoźnicy
+  z rozkładu stacji, np. bez SKM albo tylko SKM). Odfiltrowane pociągi nie trafiają na tablice ani do
+  automatu zapowiedzi; na liście zostają wyszarzone z dopiskiem „(filtr)”, więc ręcznie dalej można je
+  zapowiedzieć. Ustawienie jest zapamiętywane.
 - **Własny rozkład jazdy (dane lokalne)**: okno główne ma teraz zakładki „Zapowiedzi” i **„Tablice”**.
   W „Tablicach” wpisujesz pociągi (przyjazd/odjazd, kategoria, numer, nazwa, przewoźnik, relacja, przez,
   peron, tor, opóźnienie, odwołanie) – na tej podstawie działają tablice odjazdów, przyjazdów,

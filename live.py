@@ -523,8 +523,25 @@ class Tablica:
             dziennik(f"POTW {opis}: → {'TAK' if stan else 'NIE'} (od razu)")
         pam[klucz] = {"stan": bool(stan), "czeka": None}
 
-    def okno(self, od: datetime, do: datetime):
-        out = [p for p in self.postoje.values() if p.czas_ref and od <= p.czas_ref <= do]
+    filtr_cfg = None     # konfiguracja z filtrem kategorii (ustawia okno „Na żywo”); None – bez filtra
+
+    def widoczny(self, p):
+        """Filtr kategorii (Na żywo): „wyklucz” – bez zaznaczonych, „tylko” – wyłącznie zaznaczone.
+        Element filtra pasuje do kategorii (np. SKM, Os, IC) albo kodu przewoźnika (np. SKM, KM)."""
+        cfg = self.filtr_cfg
+        if not cfg:
+            return True
+        tryb = cfg.get("filtr_kat_tryb", "brak")
+        wyb = {str(x).strip().upper() for x in (cfg.get("filtr_kat") or []) if str(x).strip()}
+        if tryb not in ("wyklucz", "tylko") or not wyb:
+            return True
+        trafia = (p.kategoria or "").upper() in wyb or (p.przewoznik or "").upper() in wyb
+        return not trafia if tryb == "wyklucz" else trafia
+
+    def okno(self, od: datetime, do: datetime, wszystkie=False):
+        """Postoje w przedziale czasu – bez odfiltrowanych kategorii (tablice, automat), chyba że wszystkie."""
+        out = [p for p in self.postoje.values() if p.czas_ref and od <= p.czas_ref <= do
+               and (wszystkie or self.widoczny(p))]
         return sorted(out, key=lambda p: p.czas_ref)
 
     def wielu_przewoznikow(self, kategoria=None):
