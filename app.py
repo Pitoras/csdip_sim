@@ -375,7 +375,7 @@ class App(tk.Tk):
         if zrodlo == "live":
             return self.z.cfg.get("stacja_nazwa", "")
         p = getattr(self, "panel_tablic", None)
-        return (p.dane.get("stacja") or "").strip() if p is not None else ""
+        return (p.stacja_ok or "").strip() if p is not None else ""
 
     def menu_tablic(self, t, zrodlo="lokalne"):
         """Menu tablic dla danego źródła danych (zakładka Tablice – lokalne, okno Na żywo – live)."""

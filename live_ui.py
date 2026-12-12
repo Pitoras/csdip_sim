@@ -427,6 +427,8 @@ class OknoNaZywo(tk.Toplevel):
         typ = (self._prop.get(sel[0]) if sel else None) or L.typ_dla(
             p, "odwolanie" if p.odwolany else "wjazd", int(self.z.cfg.get("auto_prog_opoznienia", 5) or 5))
         self.app.wypelnij(L.do_zapowiedzi(p, typ, self.z.cfg, self._wielu(p)))
+        if hasattr(self.app, "nb"):
+            self.app.nb.select(0)
         self.app.lift()
 
     # --- automat
