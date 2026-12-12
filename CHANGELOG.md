@@ -26,6 +26,8 @@ Każda wersja w zakładce **Releases** na GitHubie: paczka `_exe.zip` (gotowy pr
 - Okno „O programie”: klikalny link do strony projektu na GitHubie (nowe wersje, kod, paczki nagrań).
 
 ### Zmiany
+- Słownik wymowy pod głos Piper: PKM, Intercity/InterCity → „Intersiti”, EuroCity → „Eurositi”, Express →
+  „Ekspres”; nowe wpisy domyślne dochodzą też do istniejących `wymowa.json` (własne zostają).
 - Domyślna konfiguracja (pierwsze uruchomienie, bez `konfiguracja.json`): silnik Piper z głosem CSDIP,
   tryb modułów, szukanie gotowych nagrań, własny folder nagrań `CSDIP`. Istniejące ustawienia bez zmian.
 - Wydanie: paczka `_exe.zip` zawiera folder `piper` z modelem głosu CSDIP.

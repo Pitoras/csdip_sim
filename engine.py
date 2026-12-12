@@ -418,6 +418,13 @@ DOMYSLNA_WYMOWA = {
     "ŁKA": "eł ka a",
     "WKD": "wu ka de",
     "KZ": "ka zet",
+    "PKM": "pe ka em",
+    # angielskie nazwy – zapis fonetyczny, żeby Piper (i inne polskie głosy) czytał je jak lektor PKP
+    "Intercity": "Intersiti",
+    "InterCity": "Intersiti",
+    "EuroCity": "Eurositi",
+    "Eurocity": "Eurositi",
+    "Express": "Ekspres",
     "22 474 00 00": "dwadzieścia dwa, czterysta siedemdziesiąt cztery, zero zero, zero zero",
 }
 
@@ -537,6 +544,8 @@ class Zasoby:
         self.kategorie = _wczytaj_json("kategorie.json", DOMYSLNE_KATEGORIE, WERSJA_KATEGORII)
         self.przewoznicy = _wczytaj_json("przewoznicy.json", DOMYSLNI_PRZEWOZNICY)
         self.wymowa = _wczytaj_json("wymowa.json", DOMYSLNA_WYMOWA)
+        for k, v in DOMYSLNA_WYMOWA.items():          # nowe wpisy domyślne trafiają też do starszych plików
+            self.wymowa.setdefault(k, v)
 
     def zapisz_cfg(self):
         zapisz_json("konfiguracja.json", self.cfg)
